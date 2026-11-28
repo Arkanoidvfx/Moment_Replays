@@ -134,7 +134,7 @@
  "Choose file": "Datei auswählen",
  "WAV files only. Mark moment plays a short blip of the Clip saved sound.": "Nur WAV-Dateien. „Moment markieren“ spielt einen kurzen Ausschnitt des Tons für „Clip gespeichert“ ab.",
  "Auto-switch Game and Desktop scenes": "Automatisch zwischen Spiel- und Desktop-Szene wechseln",
- "Shows the game scene once the capture has hooked your fullscreen game, the desktop scene otherwise. Pauses while another OBS is running.": "Sobald OBS ein Vollbildspiel erfasst, wird die Spielszene angezeigt, sonst die Desktop-Szene. Der Wechsel pausiert, solange eine weitere OBS-Instanz läuft.",
+ "Follows the active game in windowed or fullscreen mode. Shows the Game scene while the game is in front and the Desktop scene when you switch away. Pauses while another OBS is running.": "Erfasst das aktive Spiel im Fenster- und Vollbildmodus. Zeigt die Spielszene, solange das Spiel im Vordergrund ist, und beim Wechsel zu einer anderen App die Desktopszene. Pausiert, wenn eine weitere OBS-Instanz läuft.",
  "Store clip info inside the clip": "Clipdaten speichern",
  "Game, app timeline, marks, audio track names and encoder settings for Moment Player. Stored in the MP4 itself; other formats get a .moment.json file next to the clip.": "Moment Player nutzt Spielname, App-Verlauf, Markierungen, Audiospurnamen und Encodereinstellungen. Sie werden direkt in der MP4-Datei gespeichert, bei anderen Formaten in einer .moment.json-Datei neben dem Clip.",
  "Record key presses": "Tastendrücke aufzeichnen",

@@ -134,7 +134,7 @@
  "Choose file": "ファイルを選択",
  "WAV files only. Mark moment plays a short blip of the Clip saved sound.": "WAV ファイルのみ対応しています。「マーカーを追加」では「クリップの保存成功」の音が短く鳴ります。",
  "Auto-switch Game and Desktop scenes": "ゲームとデスクトップのシーンを自動で切り替える",
- "Shows the game scene once the capture has hooked your fullscreen game, the desktop scene otherwise. Pauses while another OBS is running.": "キャプチャがフルスクリーンのゲームを捉えるとゲームのシーンを、それ以外ではデスクトップのシーンを表示します。別の OBS の実行中は一時停止します。",
+ "Follows the active game in windowed or fullscreen mode. Shows the Game scene while the game is in front and the Desktop scene when you switch away. Pauses while another OBS is running.": "ウィンドウ表示でも全画面表示でも、手前にあるゲームをキャプチャします。ゲームが手前にある間はゲームシーンを表示し、別のアプリに切り替えるとデスクトップシーンを表示します。別の OBS が起動している間は一時停止します。",
  "Store clip info inside the clip": "クリップ情報をクリップ内に保存する",
  "Game, app timeline, marks, audio track names and encoder settings for Moment Player. Stored in the MP4 itself; other formats get a .moment.json file next to the clip.": "ゲーム名、アプリのタイムライン、マーカー、音声トラック名、エンコーダ設定を Moment Player 用に保存します。MP4 は動画に埋め込み、それ以外の形式では動画と同じ場所に .moment.json ファイルを作成します。",
  "Record key presses": "キー・マウス入力を記録する",

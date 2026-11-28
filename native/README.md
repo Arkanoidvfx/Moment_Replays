@@ -1,6 +1,6 @@
 # Moment Replays native plugin
 
-This directory contains the C++ source and runtime resources for the Windows x64 OBS plugin. To install a binary, use the [release ZIP](https://github.com/Arkanoidvfx/Moment_Replays/releases/download/v2.0.2/Moment-Replays-v2.0.2-windows-x64.zip).
+This directory contains the C++ source and runtime resources for the Windows x64 OBS plugin. To install a binary, use the [release ZIP](https://github.com/Arkanoidvfx/Moment_Replays/releases/download/v2.0.3/Moment-Replays-v2.0.3-windows-x64.zip).
 
 ## Build on Windows
 

@@ -134,7 +134,7 @@
  "Choose file": "选择文件",
  "WAV files only. Mark moment plays a short blip of the Clip saved sound.": "仅支持 WAV 文件。“标记时刻”会播放一小段“片段已保存”提示音。",
  "Auto-switch Game and Desktop scenes": "自动切换游戏场景和桌面场景",
- "Shows the game scene once the capture has hooked your fullscreen game, the desktop scene otherwise. Pauses while another OBS is running.": "采集到全屏游戏后显示游戏场景，否则显示桌面场景。有另一个 OBS 在运行时会暂停。",
+ "Follows the active game in windowed or fullscreen mode. Shows the Game scene while the game is in front and the Desktop scene when you switch away. Pauses while another OBS is running.": "自动捕获正在使用的游戏，支持窗口和全屏模式。游戏位于前台时显示游戏场景，切换到其他应用时显示桌面场景。如果另一个 OBS 实例正在运行，则暂停。",
  "Store clip info inside the clip": "随片段保存片段信息",
  "Game, app timeline, marks, audio track names and encoder settings for Moment Player. Stored in the MP4 itself; other formats get a .moment.json file next to the clip.": "游戏、应用时间线、标记、音轨名称和编码器设置，供 Moment Player 使用。直接保存在 MP4 中；其他格式则在片段旁边保存 .moment.json 文件。",
  "Record key presses": "记录按键",

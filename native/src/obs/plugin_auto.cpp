@@ -6,6 +6,9 @@
 #include <graphics/vec4.h>
 
 #include <windows.h>
+#include <util/windows/window-helpers.h>
+#include <QApplication>
+#include <QEvent>
 #include <algorithm>
 #include <mutex>
 #include <unordered_set>
@@ -22,6 +25,7 @@ struct LumaSampler {
 	gs_texrender_t *texrender = nullptr;
 	gs_stagesurf_t *stage = nullptr;
 	std::string staged_uuid; // graphics thread only
+	unsigned generation = 0, staged_generation = 0;
 
 	static constexpr uint32_t W = 32, H = 18;
 
@@ -29,14 +33,16 @@ struct LumaSampler {
 	{
 		auto *self = (LumaSampler *)param;
 		std::string uuid;
+		unsigned generation;
 		{
 			std::lock_guard lock(self->mutex);
 			uuid = self->source_uuid;
+			generation = self->generation;
 		}
 		obs_source_t *source = uuid.empty() ? nullptr : obs_get_source_by_uuid(uuid.c_str());
 		obs_enter_graphics();
 		int result = -1;
-		if (!uuid.empty() && self->staged_uuid == uuid) {
+		if (!uuid.empty() && self->staged_uuid == uuid && self->staged_generation == generation) {
 			uint8_t *data = nullptr;
 			uint32_t linesize = 0;
 			if (gs_stagesurface_map(self->stage, &data, &linesize)) {
@@ -62,13 +68,14 @@ struct LumaSampler {
 				if (gs_texture_t *texture = gs_texrender_get_texture(self->texrender)) {
 					gs_stage_texture(self->stage, texture);
 					self->staged_uuid = uuid;
+					self->staged_generation = generation;
 				}
 			}
 		}
 		obs_leave_graphics();
 		obs_source_release(source);
 		std::lock_guard lock(self->mutex);
-		if (self->source_uuid == uuid)
+		if (self->source_uuid == uuid && self->generation == generation)
 			self->luma = result;
 	}
 
@@ -84,6 +91,141 @@ struct LumaSampler {
 };
 
 // ---- auto scene ----
+
+// Only these three fields belong to the automatic target. Keep the user's explicit values,
+// including missing fields (OBS defaults and old collections use them).
+struct CaptureOptions {
+	std::optional<std::string> mode, window;
+	std::optional<long long> priority;
+	bool operator==(const CaptureOptions &) const = default;
+
+	static CaptureOptions read(obs_data_t *data)
+	{
+		CaptureOptions out;
+		if (obs_data_has_user_value(data, "capture_mode"))
+			out.mode = obs_data_get_string(data, "capture_mode");
+		if (obs_data_has_user_value(data, "window"))
+			out.window = obs_data_get_string(data, "window");
+		if (obs_data_has_user_value(data, "priority"))
+			out.priority = obs_data_get_int(data, "priority");
+		return out;
+	}
+
+	void write(obs_data_t *data) const
+	{
+		auto string_field = [&](const char *key, const std::optional<std::string> &value) {
+			if (value)
+				obs_data_set_string(data, key, value->c_str());
+			else
+				obs_data_unset_user_value(data, key);
+		};
+		string_field("capture_mode", mode);
+		string_field("window", window);
+		if (priority)
+			obs_data_set_int(data, "priority", *priority);
+		else
+			obs_data_unset_user_value(data, "priority");
+	}
+};
+
+struct CaptureFollower {
+	static constexpr const char *backup_key = "moment-replays.capture-follow";
+	CaptureOptions original, live;
+	void *window = nullptr;
+	unsigned long pid = 0;
+	std::string exe;
+
+	explicit CaptureFollower(obs_data_t *data) : original(CaptureOptions::read(data)), live(original) {}
+
+	// Preserve edits made in the native OBS properties while we own the source.
+	void read_edits(const CaptureOptions &actual)
+	{
+		if (actual.mode != live.mode)
+			original.mode = actual.mode;
+		if (actual.window != live.window)
+			original.window = actual.window;
+		if (actual.priority != live.priority)
+			original.priority = actual.priority;
+	}
+
+	void remember(obs_source_t *source) const
+	{
+		OBSDataAutoRelease priv = obs_source_get_private_settings(source);
+		if (original == live) {
+			obs_data_erase(priv, backup_key);
+			return;
+		}
+		OBSDataAutoRelease backup = obs_data_create(), before = obs_data_create(), applied = obs_data_create();
+		original.write(before);
+		live.write(applied);
+		obs_data_set_obj(backup, "original", before);
+		obs_data_set_obj(backup, "applied", applied);
+		obs_data_set_obj(priv, backup_key, backup);
+	}
+
+	void restore(obs_source_t *source)
+	{
+		OBSDataAutoRelease settings = obs_source_get_settings(source);
+		auto actual = CaptureOptions::read(settings);
+		read_edits(actual);
+		if (actual != original) {
+			original.write(settings);
+			obs_source_update(source, nullptr);
+		}
+		OBSDataAutoRelease priv = obs_source_get_private_settings(source);
+		obs_data_erase(priv, backup_key);
+	}
+};
+
+// Match OBS's window list encoding (title:class:executable).
+static std::string window_field(std::string_view input)
+{
+	std::string out;
+	for (char ch : input) {
+		if (ch == '#')
+			out += "#22";
+		else if (ch == ':')
+			out += "#3A";
+		else
+			out += ch;
+	}
+	return out;
+}
+
+// OBS persists private settings alongside the source. Recover a target saved during a
+// crash or switched collection even if this build starts with Auto Scene disabled.
+void Plugin::recover_capture_settings()
+{
+	obs_enum_sources([](void *attached, obs_source_t *source) {
+		const char *id = obs_source_get_unversioned_id(source);
+		if (source == attached || !id || strcmp(id, "game_capture") != 0)
+			return true;
+		OBSDataAutoRelease priv = obs_source_get_private_settings(source);
+		OBSDataAutoRelease backup = obs_data_get_obj(priv, CaptureFollower::backup_key);
+		if (!backup)
+			return true;
+		OBSDataAutoRelease before = obs_data_get_obj(backup, "original"), applied = obs_data_get_obj(backup, "applied");
+		if (before && applied) {
+			CaptureFollower recovery(before);
+			recovery.live = CaptureOptions::read(applied);
+			recovery.restore(source);
+		}
+		return true;
+	}, auto_source);
+}
+
+bool Plugin::eventFilter(QObject *watched, QEvent *event)
+{
+	// OBS saves before its shutdown event. For an idle close we can restore before
+	// that save. While outputs run a close can be canceled: keep recording normally;
+	// the source's private backup survives an accepted exit and is recovered on load.
+	if (event->type() == QEvent::Close && capture_follower && !obs_frontend_replay_buffer_active() &&
+	    !obs_frontend_recording_active() && !obs_frontend_streaming_active() && !obs_frontend_virtualcam_active()) {
+		close_requested = true;
+		auto_scene_detach();
+	}
+	return QObject::eventFilter(watched, event);
+}
 
 static obs_source_t *live_source(const std::string &name)
 {
@@ -221,9 +363,10 @@ void Plugin::capture_hooked(void *data, calldata_t *cd)
 	QMetaObject::invokeMethod(
 		self,
 		[self, source, name] {
-			if (self->auto_source != source || !self->machine)
+			if (self->auto_source != source || !self->machine || !self->capture_follower ||
+			    name.empty() || self->capture_follower->exe != name)
 				return;
-			self->machine->hooked_exe = name.empty() ? std::string(HOOKED_EXE_UNKNOWN) : name;
+			self->machine->hooked_exe = name;
 			self->push_key_config();
 			emit self->state_changed();
 		},
@@ -252,8 +395,8 @@ void Plugin::auto_scene_attach(obs_source_t *source)
 {
 	auto_source = obs_source_get_ref(source);
 	machine.emplace();
-	if (obs_source_get_width(source) > 0) // already capturing: `hooked` will not fire again
-		machine->hooked_exe = HOOKED_EXE_UNKNOWN;
+	OBSDataAutoRelease settings = obs_source_get_settings(source);
+	capture_follower = std::make_shared<CaptureFollower>(settings);
 	signal_handler_t *handler = obs_source_get_signal_handler(source);
 	signal_handler_connect(handler, "hooked", capture_hooked, this);
 	signal_handler_connect(handler, "unhooked", capture_unhooked, this);
@@ -272,6 +415,8 @@ void Plugin::auto_scene_attach(obs_source_t *source)
 void Plugin::auto_scene_detach()
 {
 	if (obs_source_t *source = auto_source) {
+		capture_follower->restore(source);
+		capture_follower.reset();
 		auto_source = nullptr;
 		machine.reset();
 		black_guard.observe(now_mono(), std::nullopt);
@@ -297,6 +442,88 @@ void Plugin::auto_scene_detach()
 	}
 }
 
+bool Plugin::follow_foreground_game(const std::string &exe_path)
+{
+	auto &follow = *capture_follower;
+	OBSDataAutoRelease settings = obs_source_get_settings(auto_source);
+	const CaptureOptions actual = CaptureOptions::read(settings);
+	follow.read_edits(actual);
+	void *hwnd = foreground_window();
+	unsigned long pid = window_pid(hwnd);
+	const std::string exe = exe_basename(exe_path);
+	bool game = false;
+	std::optional<WindowGeometry> geometry;
+	if (pid && pid == cached_pid && pid != GetCurrentProcessId() && !exe.empty() &&
+	    IsWindowVisible(static_cast<HWND>(hwnd)))
+		geometry = window_geometry(hwnd);
+	if (geometry) {
+		game = is_capture_game_window(*geometry, exe_path, rules);
+		// An explicit window selected by the user also identifies nonstandard game engines.
+		if (!game && follow.original.mode == "window" && follow.original.window) {
+			const auto stem = casefold(exe_stem(exe));
+			game = !is_never_recorded_app(stem) && !rules.other_names.contains(stem) &&
+			       !rules.other_names.contains(casefold(rules.app_clip_name(exe_path))) &&
+			       !is_shell_window_class(geometry->window_class) &&
+			       casefold(*follow.original.window).ends_with(":" + casefold(window_field(geometry->window_class)) +
+									   ":" + casefold(window_field(exe)));
+		}
+	}
+	// Stay on the last game across Alt+Tab. Window matching by executable cannot
+	// attach this source to some other program just because it has become fullscreen.
+	bool changed = game && (hwnd != follow.window || pid != follow.pid || follow.exe != exe);
+	CaptureOptions wanted{"window", follow.window ? follow.live.window.value_or("") : "", WINDOW_PRIORITY_EXE};
+	if (changed) {
+		wchar_t title[1024]{};
+		GetWindowTextW(static_cast<HWND>(hwnd), title, ARRAYSIZE(title));
+		if (hwnd != foreground_window() || window_pid(hwnd) != pid)
+			return false;
+		// OBS compares list values byte-for-byte in its properties panel; keep the
+		// executable's display case even though hook identity is case-insensitive.
+		wanted.window = window_field(narrow(title)) + ":" + window_field(geometry->window_class) + ":" +
+				window_field(path_u8(u8path(exe_path).filename()));
+		follow.window = hwnd;
+		follow.pid = pid;
+		follow.exe = exe;
+		logf("Auto capture: '{}' follows foreground game '{}'.", obs_source_get_name(auto_source), exe);
+	}
+	if (actual != wanted || follow.live != wanted) {
+		follow.live = wanted;
+		follow.remember(auto_source);
+	}
+	if (actual != wanted) {
+		wanted.write(settings);
+		obs_source_update(auto_source, nullptr);
+	}
+	if (changed) {
+		// Capture updates are deferred to OBS's graphics thread. Never show frames
+		// from the old target based on a stale hook signal or staged luma sample.
+		machine->hooked_exe.reset();
+		black_guard.observe(now_mono(), std::nullopt);
+		rehook_phase.clear();
+		if (!showing_held) {
+			obs_source_inc_showing(auto_source);
+			showing_held = true;
+		}
+		if (luma) {
+			std::lock_guard lock(luma->mutex);
+			++luma->generation;
+			luma->luma = -1;
+		}
+		// The capture might already be on this exact game, especially when attached
+		// to an existing specific-window source. In that case no new hook signal fires.
+		calldata_t cd{};
+		if (proc_handler_call(obs_source_get_proc_handler(auto_source), "get_hooked", &cd) &&
+		    calldata_bool(&cd, "hooked")) {
+			const char *hooked = calldata_string(&cd, "executable");
+			if (hooked && exe_basename(hooked) == exe)
+				machine->hooked_exe = exe;
+		}
+		calldata_free(&cd);
+		push_key_config();
+	}
+	return game;
+}
+
 void Plugin::switch_scene(const std::string &name)
 {
 	obs_source_t *scene = live_source(name);
@@ -313,6 +540,11 @@ void Plugin::switch_scene(const std::string &name)
 // {game scene, desktop scene, source name} when switching should run.
 std::optional<std::array<std::string, 3>> Plugin::auto_scene_prepare(const std::string &scene)
 {
+	if (close_requested) {
+		if (QApplication::activeModalWidget())
+			return std::nullopt;
+		close_requested = false;
+	}
 	if (auto_blocked || !current.auto_scene_enabled) {
 		auto_scene_detach();
 		set_auto_state(AutoSceneState::Off, "off");
@@ -412,6 +644,7 @@ void Plugin::auto_scene_switching(const std::string &exe_path, const std::string
 	if (!machine)
 		return;
 	double now = now_mono();
+	const bool fg_is_game = follow_foreground_game(exe_path);
 	if (run_rehook_step(scene, desktop))
 		return;
 	std::optional<int> sample;
@@ -424,11 +657,6 @@ void Plugin::auto_scene_switching(const std::string &exe_path, const std::string
 	black_guard.observe(now, sample);
 
 	std::string fg_exe = exe_basename(exe_path);
-	bool fg_is_game = false;
-	void *hwnd = foreground_window();
-	if (!exe_path.empty() && window_pid(hwnd) != GetCurrentProcessId())
-		if (auto geometry = window_geometry(hwnd))
-			fg_is_game = is_fullscreen_game_window(*geometry, fg_exe, rules.app_clip_name(exe_path), rules.other_names);
 
 	auto &hooked = machine->hooked_exe;
 	std::string process = hooked && *hooked != HOOKED_EXE_UNKNOWN ? *hooked : fg_exe;

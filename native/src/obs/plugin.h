@@ -21,6 +21,7 @@ namespace mr {
 
 class SettingsWindow;
 struct LumaSampler;
+struct CaptureFollower;
 
 enum class AutoSceneState { Off, WaitingScenes, OtherObs, Checking, WaitingSource, AmbiguousSource, On, Error };
 
@@ -134,6 +135,9 @@ private:
 	void update_capture_selection(Settings &next, bool explicitly_pick_capture);
 	void auto_scene_attach(obs_source_t *source);
 	void auto_scene_detach();
+	bool follow_foreground_game(const std::string &exe_path);
+	void recover_capture_settings();
+	bool eventFilter(QObject *watched, QEvent *event) override;
 	void set_auto_state(AutoSceneState state, const std::string &log_text);
 	void switch_scene(const std::string &name);
 	bool run_rehook_step(const std::string &scene, const std::string &desktop_scene);
@@ -193,6 +197,8 @@ private:
 	std::string auto_log;
 	std::optional<AutoSceneMachine> machine;
 	obs_source_t *auto_source = nullptr;
+	std::shared_ptr<CaptureFollower> capture_follower;
+	bool close_requested = false;
 	bool auto_blocked = false, showing_held = false;
 	std::string rehook_phase; // "", "pending" (wait for Desktop), "released" (ref dropped)
 	BlackFrameGuard black_guard;

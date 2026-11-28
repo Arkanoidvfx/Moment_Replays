@@ -18,6 +18,8 @@ inline constexpr const char *OBS_PROCESS_NAME = "obs64.exe";
 bool is_fullscreen_game_window(const WindowGeometry &geometry, std::string_view exe_name, std::string_view app_name,
 			       const std::set<std::string> &other_names);
 bool is_shell_window_class(std::string_view window_class);
+// Positive foreground-game evidence for choosing an OBS capture target, independent of monitor coverage.
+bool is_capture_game_window(const WindowGeometry &geometry, std::string_view exe_path, const NamingRules &rules);
 
 // Game/Desktop decision with a debounce on the way back to Desktop.
 class AutoSceneMachine {

@@ -1490,7 +1490,7 @@ QWidget *SettingsWindow::page_moments()
 
 	auto *scene_card = new Card();
 	Row automatic = make_row(T("Auto-switch Game and Desktop scenes"),
-				 T("Shows the game scene once the capture has hooked your fullscreen game, the desktop scene otherwise. "
+				 T("Follows the active game in windowed or fullscreen mode. Shows the Game scene while the game is in front and the Desktop scene when you switch away. "
 				   "Pauses while another OBS is running."));
 	auto *auto_toggle = new ToggleSwitch();
 	auto_toggle->setChecked(s.auto_scene_enabled);

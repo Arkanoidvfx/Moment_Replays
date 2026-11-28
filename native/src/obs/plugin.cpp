@@ -175,6 +175,8 @@ Plugin::Plugin()
 	apply_settings();
 
 	obs_frontend_add_event_callback(frontend_event, this);
+	if (auto *main = static_cast<QMainWindow *>(obs_frontend_get_main_window()))
+		main->installEventFilter(this);
 	signal_handler_connect(obs_get_signal_handler(), "hotkey_bindings_changed", bindings_changed, this);
 
 	auto *action = (QAction *)obs_frontend_add_tools_menu_qaction("Moment Replays");
@@ -263,11 +265,13 @@ void Plugin::on_event(enum obs_frontend_event event)
 		return;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGING:
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CLEANUP:
+	case OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN:
 		auto_blocked = true; // OBS is about to tear sources down: let go of the game capture first
 		auto_scene_detach();
 		return;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED:
 	case OBS_FRONTEND_EVENT_FINISHED_LOADING:
+		recover_capture_settings();
 		auto_blocked = false;
 		if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING) {
 			obs_started = true;

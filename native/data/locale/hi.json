@@ -134,7 +134,7 @@
  "Choose file": "फ़ाइल चुनें",
  "WAV files only. Mark moment plays a short blip of the Clip saved sound.": "केवल WAV फ़ाइलें। “इस पल पर निशान लगाएँ” दबाने पर “क्लिप सेव हुई” वाली आवाज़ का छोटा सा हिस्सा बजता है।",
  "Auto-switch Game and Desktop scenes": "गेम और डेस्कटॉप के दृश्यों के बीच अपने आप स्विच करें",
- "Shows the game scene once the capture has hooked your fullscreen game, the desktop scene otherwise. Pauses while another OBS is running.": "गेम कैप्चर फ़ुलस्क्रीन गेम से जुड़ते ही गेम का दृश्य दिखता है। बाकी समय डेस्कटॉप का दृश्य दिखता है। OBS की दूसरी कॉपी चल रही हो तो दृश्य अपने आप बदलना रुक जाता है।",
+ "Follows the active game in windowed or fullscreen mode. Shows the Game scene while the game is in front and the Desktop scene when you switch away. Pauses while another OBS is running.": "विंडो या फ़ुलस्क्रीन मोड में सक्रिय गेम को कैप्चर करता है। गेम सामने होने पर गेम का दृश्य और दूसरे ऐप पर जाने पर डेस्कटॉप का दृश्य दिखाता है। OBS की दूसरी कॉपी चल रही हो तो रुक जाता है।",
  "Store clip info inside the clip": "क्लिप की जानकारी क्लिप के अंदर रखें",
  "Game, app timeline, marks, audio track names and encoder settings for Moment Player. Stored in the MP4 itself; other formats get a .moment.json file next to the clip.": "Moment Player के लिए गेम का नाम, ऐप्स की टाइमलाइन, निशान, ऑडियो ट्रैक के नाम और एनकोडर सेटिंग्स सेव होती हैं। MP4 में ये जानकारी उसी फ़ाइल में रहती है। दूसरे फ़ॉर्मेट में क्लिप के साथ एक .moment.json फ़ाइल बनती है।",
  "Record key presses": "कीबोर्ड और माउस इनपुट रिकॉर्ड करें",

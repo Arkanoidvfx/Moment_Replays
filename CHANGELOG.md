@@ -2,6 +2,12 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.3 — Windows native plugin
+
+- With automatic Game/Desktop switching enabled, the selected Game Capture follows the foreground game in windowed and fullscreen modes. Switching to another recognized game updates the capture target automatically.
+- Recognizes common game-engine windows, game installation files and fullscreen windows. Browsers, chat apps and applications on the exclusion list are skipped. Games with unrecognized custom windows can still be selected explicitly in OBS.
+- Restores the source’s original capture settings when you turn off automatic scene switching.
+
 ## v2.0.2 — Windows native plugin
 
 - Automatic Game/Desktop scene switching remembers the selected Game Capture by its OBS source ID. You can rename it, restart OBS or give another source its former name without losing the selection.

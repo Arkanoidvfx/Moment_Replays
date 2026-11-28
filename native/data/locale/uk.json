@@ -134,7 +134,7 @@
  "Choose file": "Вибрати файл",
  "WAV files only. Mark moment plays a short blip of the Clip saved sound.": "Підтримуються лише файли WAV. Команда «Позначити момент» відтворює короткий фрагмент звуку «Кліп збережено».",
  "Auto-switch Game and Desktop scenes": "Автоматично перемикати сцени гри та робочого стола",
- "Shows the game scene once the capture has hooked your fullscreen game, the desktop scene otherwise. Pauses while another OBS is running.": "Коли OBS захоплює повноекранну гру, вмикається ігрова сцена. Решту часу відображається сцена робочого стола. Перемикання призупиняється, якщо запущено ще один екземпляр OBS.",
+ "Follows the active game in windowed or fullscreen mode. Shows the Game scene while the game is in front and the Desktop scene when you switch away. Pauses while another OBS is running.": "Підхоплює активну гру у віконному й повноекранному режимах. Поки гра на передньому плані, показує ігрову сцену, а після переходу в іншу програму — сцену робочого стола. Призупиняється, якщо запущено ще один екземпляр OBS.",
  "Store clip info inside the clip": "Зберігати метадані кліпу",
  "Game, app timeline, marks, audio track names and encoder settings for Moment Player. Stored in the MP4 itself; other formats get a .moment.json file next to the clip.": "Moment Player використовує назву гри, історію активних програм, позначки, назви звукових доріжок і налаштування кодувальника. Для MP4 ці дані зберігаються в самому кліпі, а для інших форматів — в окремому файлі .moment.json поруч із кліпом.",
  "Record key presses": "Записувати натискання клавіш",

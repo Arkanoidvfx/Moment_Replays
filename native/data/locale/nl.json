@@ -134,7 +134,7 @@
  "Choose file": "Bestand kiezen",
  "WAV files only. Mark moment plays a short blip of the Clip saved sound.": "Alleen WAV-bestanden. ‘Moment markeren’ speelt een kort stukje van het geluid voor ‘Clip opgeslagen’ af.",
  "Auto-switch Game and Desktop scenes": "Automatisch wisselen tussen de game- en bureaubladscène",
- "Shows the game scene once the capture has hooked your fullscreen game, the desktop scene otherwise. Pauses while another OBS is running.": "De gamescène verschijnt zodra OBS een game in volledig scherm vastlegt. Anders verschijnt de bureaubladscène. Het wisselen wordt gepauzeerd zolang er nog een exemplaar van OBS actief is.",
+ "Follows the active game in windowed or fullscreen mode. Shows the Game scene while the game is in front and the Desktop scene when you switch away. Pauses while another OBS is running.": "Volgt het actieve spel in venstermodus of op volledig scherm. Toont de spelscène zolang het spel op de voorgrond staat en de bureaubladscène als je naar een andere app schakelt. Pauzeert als er nog een exemplaar van OBS draait.",
  "Store clip info inside the clip": "Clipgegevens opslaan",
  "Game, app timeline, marks, audio track names and encoder settings for Moment Player. Stored in the MP4 itself; other formats get a .moment.json file next to the clip.": "Moment Player gebruikt de gamenaam, de tijdlijn van actieve apps, markeringen, namen van audiotracks en encoderinstellingen. Deze gegevens staan in het MP4-bestand zelf of, bij andere formaten, in een .moment.json-bestand naast de clip.",
  "Record key presses": "Toetsaanslagen vastleggen",
