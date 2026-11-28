@@ -99,6 +99,16 @@ struct CaptureOptions {
 	std::optional<long long> priority;
 	bool operator==(const CaptureOptions &) const = default;
 
+	void merge_edits(const CaptureOptions &before, const CaptureOptions &after)
+	{
+		if (after.mode != before.mode)
+			mode = after.mode;
+		if (after.window != before.window)
+			window = after.window;
+		if (after.priority != before.priority)
+			priority = after.priority;
+	}
+
 	static CaptureOptions read(obs_data_t *data)
 	{
 		CaptureOptions out;
@@ -137,17 +147,6 @@ struct CaptureFollower {
 
 	explicit CaptureFollower(obs_data_t *data) : original(CaptureOptions::read(data)), live(original) {}
 
-	// Preserve edits made in the native OBS properties while we own the source.
-	void read_edits(const CaptureOptions &actual)
-	{
-		if (actual.mode != live.mode)
-			original.mode = actual.mode;
-		if (actual.window != live.window)
-			original.window = actual.window;
-		if (actual.priority != live.priority)
-			original.priority = actual.priority;
-	}
-
 	void remember(obs_source_t *source) const
 	{
 		OBSDataAutoRelease priv = obs_source_get_private_settings(source);
@@ -163,17 +162,32 @@ struct CaptureFollower {
 		obs_data_set_obj(priv, backup_key, backup);
 	}
 
-	void restore(obs_source_t *source)
+	void restore(obs_source_t *source, CaptureRestore restore)
 	{
 		OBSDataAutoRelease settings = obs_source_get_settings(source);
 		auto actual = CaptureOptions::read(settings);
-		read_edits(actual);
+		original.merge_edits(live, actual);
+		live = actual;
 		if (actual != original) {
 			original.write(settings);
-			obs_source_update(source, nullptr);
+			if (restore == CaptureRestore::Live)
+				obs_source_update(source, nullptr);
 		}
 		OBSDataAutoRelease priv = obs_source_get_private_settings(source);
 		obs_data_erase(priv, backup_key);
+	}
+
+	// A canceled close leaves the running capture on its previous target. Put those
+	// values back in the settings object, keeping any edits made since the close request.
+	void resume_after_close(obs_source_t *source)
+	{
+		OBSDataAutoRelease settings = obs_source_get_settings(source);
+		auto actual = CaptureOptions::read(settings);
+		live.merge_edits(original, actual);
+		original = actual;
+		if (live != actual)
+			live.write(settings);
+		remember(source);
 	}
 };
 
@@ -208,7 +222,7 @@ void Plugin::recover_capture_settings()
 		if (before && applied) {
 			CaptureFollower recovery(before);
 			recovery.live = CaptureOptions::read(applied);
-			recovery.restore(source);
+			recovery.restore(source, CaptureRestore::Live);
 		}
 		return true;
 	}, auto_source);
@@ -216,13 +230,11 @@ void Plugin::recover_capture_settings()
 
 bool Plugin::eventFilter(QObject *watched, QEvent *event)
 {
-	// OBS saves before its shutdown event. For an idle close we can restore before
-	// that save. While outputs run a close can be canceled: keep recording normally;
-	// the source's private backup survives an accepted exit and is recovered on load.
-	if (event->type() == QEvent::Close && capture_follower && !obs_frontend_replay_buffer_active() &&
-	    !obs_frontend_recording_active() && !obs_frontend_streaming_active() && !obs_frontend_virtualcam_active()) {
+	// OBS saves the source settings before the shutdown event. Keep the live hook
+	// and its audio source intact until OBS accepts or cancels the close.
+	if (event->type() == QEvent::Close && capture_follower && !close_requested) {
 		close_requested = true;
-		auto_scene_detach();
+		capture_follower->restore(auto_source, CaptureRestore::SettingsOnly);
 	}
 	return QObject::eventFilter(watched, event);
 }
@@ -412,10 +424,13 @@ void Plugin::auto_scene_attach(obs_source_t *source)
 	push_key_config();
 }
 
-void Plugin::auto_scene_detach()
+void Plugin::auto_scene_detach(CaptureRestore restore)
 {
 	if (obs_source_t *source = auto_source) {
-		capture_follower->restore(source);
+		if (close_requested && restore == CaptureRestore::Live)
+			capture_follower->resume_after_close(source);
+		close_requested = false;
+		capture_follower->restore(source, restore);
 		capture_follower.reset();
 		auto_source = nullptr;
 		machine.reset();
@@ -447,7 +462,7 @@ bool Plugin::follow_foreground_game(const std::string &exe_path)
 	auto &follow = *capture_follower;
 	OBSDataAutoRelease settings = obs_source_get_settings(auto_source);
 	const CaptureOptions actual = CaptureOptions::read(settings);
-	follow.read_edits(actual);
+	follow.original.merge_edits(follow.live, actual);
 	void *hwnd = foreground_window();
 	unsigned long pid = window_pid(hwnd);
 	const std::string exe = exe_basename(exe_path);
@@ -543,6 +558,7 @@ std::optional<std::array<std::string, 3>> Plugin::auto_scene_prepare(const std::
 	if (close_requested) {
 		if (QApplication::activeModalWidget())
 			return std::nullopt;
+		capture_follower->resume_after_close(auto_source);
 		close_requested = false;
 	}
 	if (auto_blocked || !current.auto_scene_enabled) {

@@ -238,7 +238,7 @@ void Plugin::shutdown()
 	if (window)
 		window->close();
 	store_hotkeys();
-	auto_scene_detach();
+	auto_scene_detach(CaptureRestore::SettingsOnly);
 	restore_recording_path();
 	if (recorder)
 		recorder->stop();
@@ -267,7 +267,7 @@ void Plugin::on_event(enum obs_frontend_event event)
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CLEANUP:
 	case OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN:
 		auto_blocked = true; // OBS is about to tear sources down: let go of the game capture first
-		auto_scene_detach();
+		auto_scene_detach(CaptureRestore::SettingsOnly);
 		return;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED:
 	case OBS_FRONTEND_EVENT_FINISHED_LOADING:

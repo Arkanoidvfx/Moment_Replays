@@ -22,6 +22,7 @@ namespace mr {
 class SettingsWindow;
 struct LumaSampler;
 struct CaptureFollower;
+enum class CaptureRestore { Live, SettingsOnly };
 
 enum class AutoSceneState { Off, WaitingScenes, OtherObs, Checking, WaitingSource, AmbiguousSource, On, Error };
 
@@ -134,7 +135,7 @@ private:
 	void auto_scene_switching(const std::string &exe_path, const std::string &scene, const std::array<std::string, 3> &names);
 	void update_capture_selection(Settings &next, bool explicitly_pick_capture);
 	void auto_scene_attach(obs_source_t *source);
-	void auto_scene_detach();
+	void auto_scene_detach(CaptureRestore restore = CaptureRestore::Live);
 	bool follow_foreground_game(const std::string &exe_path);
 	void recover_capture_settings();
 	bool eventFilter(QObject *watched, QEvent *event) override;

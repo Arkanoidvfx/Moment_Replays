@@ -2,6 +2,11 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.4 — Windows native plugin
+
+- Closing OBS with automatic Game/Desktop switching enabled now restores your original Game Capture settings without restarting the capture hook during shutdown.
+- If you cancel the close, the active game stays captured and the replay buffer can continue recording it.
+
 ## v2.0.3 — Windows native plugin
 
 - With automatic Game/Desktop switching enabled, the selected Game Capture follows the foreground game in windowed and fullscreen modes. Switching to another recognized game updates the capture target automatically.
