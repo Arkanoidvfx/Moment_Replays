@@ -59,6 +59,7 @@
  "Another OBS is running, so its game hook is left alone": "Działa druga instancja OBS. Automatyczne przełączanie scen jest wstrzymane.",
  "Starting...": "Uruchamianie…",
  "Game capture source \"%1\" was not found": "Nie znaleziono źródła przechwytywania gry „%1”",
+ "Multiple game captures in \"%1\". Choose a game capture source in Moments.": "Scena „%1” zawiera kilka źródeł przechwytywania gry. Wybierz jedno z nich w sekcji „Momenty”.",
  "On": "Włączone",
  "Waiting for a fullscreen game": "Oczekiwanie na grę w trybie pełnoekranowym",
  "%1 is capturing a game": "Źródło %1 przechwytuje grę",

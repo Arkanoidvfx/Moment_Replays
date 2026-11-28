@@ -469,7 +469,7 @@ void Plugin::apply_settings()
 	emit state_changed();
 }
 
-std::optional<RuleError> Plugin::set_settings(Settings next)
+std::optional<RuleError> Plugin::set_settings(Settings next, bool explicitly_pick_capture)
 {
 	try {
 		next.aliases_list = normalize_aliases(next.aliases_list);
@@ -481,6 +481,7 @@ std::optional<RuleError> Plugin::set_settings(Settings next)
 	next.hotkeys = current.hotkeys;
 	next.short_buffer_percent = std::clamp(next.short_buffer_percent, 5, 100);
 	next.sound_volume = std::clamp(next.sound_volume, 0, 100);
+	update_capture_selection(next, explicitly_pick_capture);
 	if (next == current)
 		return std::nullopt;
 	current = std::move(next);

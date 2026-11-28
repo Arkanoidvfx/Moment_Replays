@@ -2,6 +2,11 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.2 — Windows native plugin
+
+- Automatic Game/Desktop scene switching remembers the selected Game Capture by its OBS source ID. You can rename it, restart OBS or give another source its former name without losing the selection.
+- When an old configuration refers to a missing source name, Moment Replays finds the only visible Game Capture in the configured game scene, including captures inside groups and nested scenes. If several are visible, choose the intended source once in **Tools → Moment Replays → Moments**.
+
 ## v2.0.1 — Windows native plugin
 
 - Reuses key-state results for game inputs and overlapping Save Replay bindings through a fixed-size cache. The game sampling target remains 250 Hz.

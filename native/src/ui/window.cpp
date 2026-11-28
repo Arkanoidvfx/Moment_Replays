@@ -117,6 +117,52 @@ QString qs(const std::string &text)
 	return QString::fromStdString(text);
 }
 
+class ScenePicker : public QComboBox {
+public:
+	using Names = std::vector<std::string> (Plugin::*)() const;
+	ScenePicker(Plugin *plugin, Names names, const QString &value) : plugin(plugin), names(names)
+	{
+		setEditable(true);
+		setInsertPolicy(QComboBox::NoInsert);
+		setEditText(value);
+		load_names();
+		connect(lineEdit(), &QLineEdit::textEdited, this, [this] { edited = true; });
+	}
+	bool edited = false;
+	void select_name(const QString &value)
+	{
+		int index = findText(value);
+		if (index < 0) {
+			insertItem(0, value);
+			index = 0;
+		}
+		setCurrentIndex(index);
+		if (currentText() != value)
+			setEditText(value);
+	}
+
+protected:
+	void showPopup() override
+	{
+		if (!edited)
+			load_names();
+		QComboBox::showPopup();
+	}
+
+private:
+	Plugin *plugin;
+	Names names;
+	void load_names()
+	{
+		const QString value = currentText();
+		const QSignalBlocker block(this);
+		clear();
+		for (const auto &name : (plugin->*names)())
+			addItem(qs(name));
+		select_name(value);
+	}
+};
+
 QString native(const std::string &path) // as Windows shows it, with a trailing separator for folders
 {
 	return QString::fromStdString(path).replace('/', '\\');
@@ -395,14 +441,14 @@ SettingsWindow::SettingsWindow(Plugin *plugin_, QWidget *parent) : QDialog(paren
 	clock->start(2000);
 }
 
-void SettingsWindow::commit(const std::function<void(Settings &)> &change)
+void SettingsWindow::commit(const std::function<void(Settings &)> &change, bool explicitly_pick_capture)
 {
 	if (building)
 		return;
 	Settings next = plugin->settings();
 	std::string language = next.interface_language;
 	change(next);
-	if (plugin->set_settings(next)) {
+	if (plugin->set_settings(next, explicitly_pick_capture)) {
 		QMessageBox::warning(this, "Moment Replays", T("This entry can't be used. Names can't contain < > / \\ | * ? : \" %"));
 		QTimer::singleShot(0, this, [this] { build(); }); // back to what is saved
 		return;
@@ -761,6 +807,10 @@ QWidget *SettingsWindow::page_overview()
 		case AutoSceneState::WaitingSource:
 			scene_text = T("Waiting");
 			scene_sub = T("Game capture source \"%1\" was not found").arg(qs(s.auto_scene_game_source));
+			break;
+		case AutoSceneState::AmbiguousSource:
+			scene_text = T("Waiting");
+			scene_sub = T("Multiple game captures in \"%1\". Choose a game capture source in Moments.").arg(qs(s.auto_scene_game));
 			break;
 		default:
 			scene_on = true;
@@ -1448,29 +1498,36 @@ QWidget *SettingsWindow::page_moments()
 	connect(auto_toggle, &ToggleSwitch::toggled, this, [this](bool on) { commit([&](Settings &next) { next.auto_scene_enabled = on; }); });
 	scene_card->add(automatic.widget);
 
-	auto picker = [&](const char *title, const std::string &value, std::vector<std::string> options, std::string Settings::*field) {
+	auto picker = [&](const char *title, ScenePicker::Names names, std::string Settings::*field) {
 		Row row = make_row(T(title), {}, 0, true);
-		auto *combo = new QComboBox();
-		combo->setEditable(true);
+		auto *combo = new ScenePicker(plugin, names, qs(s.*field));
 		combo->setMinimumWidth(220);
-		if (std::find(options.begin(), options.end(), value) == options.end())
-			options.insert(options.begin(), value);
-		for (auto &option : options)
-			combo->addItem(qs(option));
-		combo->setCurrentText(qs(value));
 		row.controls->addWidget(combo);
-		auto store = [this, combo, field] {
-			std::string text = combo->currentText().trimmed().toStdString();
-			if (!text.empty())
-				commit([&](Settings &next) { next.*field = text; });
+		auto sync = [this, combo, field] {
+			const QString saved = qs(plugin->settings().*field);
+			if (!combo->edited && (combo->currentText() != saved || combo->itemText(combo->currentIndex()) != saved))
+				combo->select_name(saved);
 		};
-		connect(combo, &QComboBox::activated, this, store);
-		connect(combo->lineEdit(), &QLineEdit::editingFinished, this, store);
+		auto store = [this, combo, field, sync] {
+			const QString value = combo->currentText();
+			const std::string text = (combo->findText(value) < 0 ? value.trimmed() : value).toStdString();
+			const bool capture = field == &Settings::auto_scene_game_source;
+			combo->edited = false;
+			if (!text.empty() && (capture || text != plugin->settings().*field))
+				commit([&](Settings &next) { next.*field = text; }, capture);
+			sync();
+		};
+		connect(plugin, &Plugin::state_changed, combo, sync);
+		connect(combo, &QComboBox::activated, combo, store);
+		connect(combo->lineEdit(), &QLineEdit::editingFinished, combo, [combo, store] {
+			if (combo->edited)
+				store();
+		});
 		scene_card->add(row.widget);
 	};
-	picker("Game scene", s.auto_scene_game, plugin->scene_names(), &Settings::auto_scene_game);
-	picker("Desktop scene", s.auto_scene_desktop, plugin->scene_names(), &Settings::auto_scene_desktop);
-	picker("Game capture source", s.auto_scene_game_source, plugin->game_capture_names(), &Settings::auto_scene_game_source);
+	picker("Game scene", &Plugin::scene_names, &Settings::auto_scene_game);
+	picker("Desktop scene", &Plugin::scene_names, &Settings::auto_scene_desktop);
+	picker("Game capture source", &Plugin::game_capture_names, &Settings::auto_scene_game_source);
 	body->addWidget(scene_card);
 
 	auto *info_card = new Card();

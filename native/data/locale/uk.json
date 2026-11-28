@@ -59,6 +59,7 @@
  "Another OBS is running, so its game hook is left alone": "Запущено ще один екземпляр OBS. Автоматичне перемикання сцен призупинено.",
  "Starting...": "Запуск…",
  "Game capture source \"%1\" was not found": "Джерело захоплення гри «%1» не знайдено",
+ "Multiple game captures in \"%1\". Choose a game capture source in Moments.": "У сцені «%1» є кілька джерел захоплення гри. Виберіть потрібне джерело в розділі «Моменти».",
  "On": "Увімкнено",
  "Waiting for a fullscreen game": "Очікування гри в повноекранному режимі",
  "%1 is capturing a game": "Джерело «%1» захоплює гру",

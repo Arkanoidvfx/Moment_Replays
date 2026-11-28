@@ -53,7 +53,7 @@ public:
 private:
 	void build();   // all pages, in the current language
 	void refresh(); // everything that shows live state
-	void commit(const std::function<void(Settings &)> &change);
+	void commit(const std::function<void(Settings &)> &change, bool explicitly_pick_capture = false);
 	QWidget *page_overview();
 	QWidget *page_folders();
 	QWidget *page_naming();

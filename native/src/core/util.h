@@ -11,7 +11,7 @@
 namespace mr {
 namespace fs = std::filesystem;
 
-inline constexpr const char *VERSION = "2.0.1";
+inline constexpr const char *VERSION = "2.0.2";
 inline constexpr const char *FALLBACK_CLIP_NAME = "UnknownApp";
 inline constexpr const char *OTHER_FOLDER_NAME = "Other";
 

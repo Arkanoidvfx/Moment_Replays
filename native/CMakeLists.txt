@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(moment-replays VERSION 2.0.1 LANGUAGES CXX)
+project(moment-replays VERSION 2.0.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +33,11 @@ if(MR_BUILD_PLUGIN)
 
   file(GLOB PLUGIN_SOURCES CONFIGURE_DEPENDS src/obs/*.cpp src/obs/*.h src/ui/*.cpp src/ui/*.h)
   add_library(moment-replays MODULE ${PLUGIN_SOURCES})
+  file(GLOB LOCALE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/locale/*.json")
+  qt_add_resources(moment-replays "moment_replays_locales"
+    PREFIX "/moment-replays/locale"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/data/locale"
+    FILES ${LOCALE_FILES})
   target_include_directories(moment-replays PRIVATE src ${OBS_SRC}/libobs ${OBS_SRC}/UI/obs-frontend-api)
   target_link_directories(moment-replays PRIVATE ${DEPS}/implib)
   target_link_libraries(moment-replays PRIVATE mr_core obs obs-frontend-api Qt6::Core Qt6::Gui Qt6::Widgets)

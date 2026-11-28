@@ -59,6 +59,7 @@
  "Another OBS is running, so its game hook is left alone": "別の OBS のゲームキャプチャと競合しないよう、シーンの自動切り替えを一時停止しています",
  "Starting...": "起動中...",
  "Game capture source \"%1\" was not found": "ゲームキャプチャのソース「%1」が見つかりません",
+ "Multiple game captures in \"%1\". Choose a game capture source in Moments.": "シーン「%1」にはゲームキャプチャが複数あります。「モーメント」でゲームキャプチャのソースを選んでください。",
  "On": "オン",
  "Waiting for a fullscreen game": "フルスクリーンのゲームを待機中",
  "%1 is capturing a game": "%1 がゲームをキャプチャ中",

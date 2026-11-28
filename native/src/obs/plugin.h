@@ -22,7 +22,7 @@ namespace mr {
 class SettingsWindow;
 struct LumaSampler;
 
-enum class AutoSceneState { Off, WaitingScenes, OtherObs, Checking, WaitingSource, On, Error };
+enum class AutoSceneState { Off, WaitingScenes, OtherObs, Checking, WaitingSource, AmbiguousSource, On, Error };
 
 struct LastClip {
 	std::string path;
@@ -44,7 +44,7 @@ public:
 	// ---- for the settings window ----
 	const Settings &settings() const { return current; }
 	// Applies and saves at once. A list that breaks a rule is refused: the message names the entry.
-	std::optional<RuleError> set_settings(Settings next);
+	std::optional<RuleError> set_settings(Settings next, bool explicitly_pick_capture = false);
 	const SettingsEnv &env() const { return environment; }
 	fs::path settings_path() const { return own_settings_path; }
 	std::string imported_from() const { return import_source; }
@@ -131,7 +131,8 @@ private:
 	// auto scene
 	std::optional<std::array<std::string, 3>> auto_scene_prepare(const std::string &scene);
 	void auto_scene_switching(const std::string &exe_path, const std::string &scene, const std::array<std::string, 3> &names);
-	bool auto_scene_attach(const std::string &source_name);
+	void update_capture_selection(Settings &next, bool explicitly_pick_capture);
+	void auto_scene_attach(obs_source_t *source);
 	void auto_scene_detach();
 	void set_auto_state(AutoSceneState state, const std::string &log_text);
 	void switch_scene(const std::string &name);

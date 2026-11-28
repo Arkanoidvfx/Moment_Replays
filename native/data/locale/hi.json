@@ -59,6 +59,7 @@
  "Another OBS is running, so its game hook is left alone": "OBS की दूसरी कॉपी चल रही है। उसके गेम कैप्चर में दखल से बचने के लिए दृश्य बदलना रुका हुआ है।",
  "Starting...": "शुरू हो रहा है...",
  "Game capture source \"%1\" was not found": "गेम कैप्चर स्रोत “%1” नहीं मिला",
+ "Multiple game captures in \"%1\". Choose a game capture source in Moments.": "दृश्य “%1” में गेम कैप्चर के कई स्रोत हैं। “पल” में गेम कैप्चर का स्रोत चुनें।",
  "On": "चालू",
  "Waiting for a fullscreen game": "फ़ुलस्क्रीन गेम की प्रतीक्षा",
  "%1 is capturing a game": "%1 गेम कैप्चर कर रहा है",

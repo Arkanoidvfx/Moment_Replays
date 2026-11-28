@@ -1,6 +1,8 @@
 #include "texts.h"
 #include "core/settings.h"
 
+#include <QFile>
+
 #include <map>
 #include <mutex>
 
@@ -31,6 +33,20 @@ const std::vector<std::pair<std::string, std::string>> &languages()
 	return list;
 }
 
+static void apply_translations(const std::string &text)
+{
+	auto parsed = json::parse(text, nullptr, false);
+	if (!parsed.is_object())
+		return;
+	for (const auto &[english, translated] : parsed.items()) {
+		const auto *value = translated.get_ptr<const std::string *>();
+		if (value && !value->empty())
+			table[english] = *value;
+		else
+			table.erase(english);
+	}
+}
+
 void load_language(const std::string &code, const fs::path &data_dir)
 {
 	std::lock_guard lock(mutex);
@@ -40,13 +56,12 @@ void load_language(const std::string &code, const fs::path &data_dir)
 	loaded = code;
 	if (code == "en")
 		return;
-	auto text = read_file(data_dir / "locale" / (code + ".json"));
-	json parsed = text ? json::parse(*text, nullptr, false) : json();
-	if (!parsed.is_object())
-		return; // an unknown code or a missing file reads as English
-	for (auto &[english, translated] : parsed.items())
-		if (translated.is_string() && !translated.get<std::string>().empty())
-			table[english] = translated.get<std::string>();
+	// The automatic updater replaces the DLL, so the installed locale can be older.
+	QFile bundled(QStringLiteral(":/moment-replays/locale/") + QString::fromStdString(code) + QStringLiteral(".json"));
+	if (bundled.open(QIODevice::ReadOnly))
+		apply_translations(bundled.readAll().toStdString());
+	if (auto installed = read_file(data_dir / "locale" / (code + ".json")))
+		apply_translations(*installed);
 }
 
 static std::string lookup(const char *english)

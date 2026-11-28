@@ -59,6 +59,7 @@
  "Another OBS is running, so its game hook is left alone": "Er is nog een exemplaar van OBS actief. Automatisch wisselen van scène is gepauzeerd.",
  "Starting...": "Bezig met starten…",
  "Game capture source \"%1\" was not found": "Bron ‘%1’ voor game-opname is niet gevonden",
+ "Multiple game captures in \"%1\". Choose a game capture source in Moments.": "De scène ‘%1’ heeft meerdere bronnen voor game-opname. Kies een bron onder ‘Momenten’.",
  "On": "Aan",
  "Waiting for a fullscreen game": "Wachten op een game in volledig scherm",
  "%1 is capturing a game": "%1 legt een game vast",

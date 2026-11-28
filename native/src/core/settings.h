@@ -10,6 +10,7 @@ using json = nlohmann::ordered_json;
 
 inline constexpr int SETTINGS_SCHEMA_VERSION = 6;
 inline constexpr const char *SETTINGS_FILE_NAME = "Moment_Replays.settings.json";
+inline constexpr const char *DEFAULT_GAME_CAPTURE_NAME = "Game Capture";
 inline constexpr const char *HOTKEY_NAMES[] = {"save_buffer_half", "save_buffer_override_folder", "open_last_video",
 					       "record_alternative_folder", "mark_moment"};
 
@@ -30,7 +31,8 @@ inline constexpr const char *HOTKEY_NAMES[] = {"save_buffer_half", "save_buffer_
 	X(aliases_export_path, "") \
 	X(auto_scene_game, "Game") \
 	X(auto_scene_desktop, "Desktop") \
-	X(auto_scene_game_source, "Game Capture")
+	X(auto_scene_game_source, DEFAULT_GAME_CAPTURE_NAME) \
+	X(auto_scene_game_source_uuid, "")
 
 #define MR_BOOL_SETTINGS(X) \
 	X(clips_save_to_folder, true) \
@@ -44,6 +46,7 @@ inline constexpr const char *HOTKEY_NAMES[] = {"save_buffer_half", "save_buffer_
 	X(show_override_folder_settings, true) \
 	X(show_clip_naming_settings, false) \
 	X(auto_scene_enabled, false) \
+	X(auto_scene_source_in_game_scene, false) \
 	X(write_moment_metadata, true) \
 	X(record_inputs, false) \
 	X(skip_crash_prompt, true) /* plugin only: OBS's "Crash Detected, run in Safe Mode?" question is not asked */

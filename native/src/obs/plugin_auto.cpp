@@ -1,11 +1,14 @@
 // Auto scene Game/Desktop and key recording: the parts of the plugin that watch the game.
 #include "plugin.h"
 
+#include <obs.hpp>
 #include <graphics/graphics.h>
 #include <graphics/vec4.h>
 
 #include <windows.h>
+#include <algorithm>
 #include <mutex>
+#include <unordered_set>
 
 namespace mr {
 
@@ -14,27 +17,26 @@ namespace mr {
 // Each run returns the frame staged by the previous run and stages a new one, so mapping never stalls on the GPU.
 struct LumaSampler {
 	std::mutex mutex;
-	std::string source_name;
+	std::string source_uuid;
 	std::atomic<int> luma{-1}; // -1: unknown
 	gs_texrender_t *texrender = nullptr;
 	gs_stagesurf_t *stage = nullptr;
-	bool staged = false;
+	std::string staged_uuid; // graphics thread only
 
 	static constexpr uint32_t W = 32, H = 18;
 
 	static void sample(void *param)
 	{
 		auto *self = (LumaSampler *)param;
-		std::string name;
+		std::string uuid;
 		{
 			std::lock_guard lock(self->mutex);
-			name = self->source_name;
+			uuid = self->source_uuid;
 		}
-		obs_source_t *source = name.empty() ? nullptr : obs_get_source_by_name(name.c_str());
+		obs_source_t *source = uuid.empty() ? nullptr : obs_get_source_by_uuid(uuid.c_str());
 		obs_enter_graphics();
 		int result = -1;
-		if (self->staged) {
-			self->staged = false;
+		if (!uuid.empty() && self->staged_uuid == uuid) {
 			uint8_t *data = nullptr;
 			uint32_t linesize = 0;
 			if (gs_stagesurface_map(self->stage, &data, &linesize)) {
@@ -42,7 +44,7 @@ struct LumaSampler {
 				gs_stagesurface_unmap(self->stage);
 			}
 		}
-		self->luma = result;
+		self->staged_uuid.clear();
 		uint32_t width = source ? obs_source_get_width(source) : 0, height = source ? obs_source_get_height(source) : 0;
 		if (width && height) {
 			if (!self->texrender)
@@ -59,12 +61,15 @@ struct LumaSampler {
 				gs_texrender_end(self->texrender);
 				if (gs_texture_t *texture = gs_texrender_get_texture(self->texrender)) {
 					gs_stage_texture(self->stage, texture);
-					self->staged = true;
+					self->staged_uuid = uuid;
 				}
 			}
 		}
 		obs_leave_graphics();
 		obs_source_release(source);
+		std::lock_guard lock(self->mutex);
+		if (self->source_uuid == uuid)
+			self->luma = result;
 	}
 
 	static void destroy(void *param)
@@ -96,6 +101,94 @@ static bool scene_exists(const std::string &name)
 	bool is_scene = source && obs_scene_from_source(source);
 	obs_source_release(source);
 	return is_scene;
+}
+
+static bool is_game_capture(obs_source_t *source)
+{
+	if (!source || obs_source_removed(source))
+		return false;
+	const char *id = obs_source_get_unversioned_id(source);
+	return id && strcmp(id, "game_capture") == 0;
+}
+
+// Follow visible scene items even while Desktop is on air. A shared source may occur through several paths.
+struct SceneCaptures {
+	obs_scene_t *root;
+	bool visible_only;
+	std::vector<OBSSource> sources;
+	std::unordered_set<obs_scene_t *> visited;
+
+	explicit SceneCaptures(obs_scene_t *root, bool visible_only = true) : root(root), visible_only(visible_only) { collect(root); }
+
+	void collect(obs_scene_t *scene)
+	{
+		if (scene && visited.insert(scene).second)
+			obs_scene_enum_items(scene, visit, this);
+	}
+
+	bool contains(obs_source_t *source) const
+	{
+		return std::any_of(sources.begin(), sources.end(), [source](const OBSSource &item) { return item == source; });
+	}
+
+	static bool visit(obs_scene_t *, obs_sceneitem_t *item, void *data)
+	{
+		auto &captures = *static_cast<SceneCaptures *>(data);
+		if (captures.visible_only && !obs_sceneitem_visible(item))
+			return true;
+		obs_source_t *source = obs_sceneitem_get_source(item);
+		if (is_game_capture(source)) {
+			if (!captures.contains(source))
+				captures.sources.emplace_back(source);
+		} else {
+			captures.collect(obs_group_or_scene_from_source(source));
+		}
+		return true;
+	}
+
+	OBSSource choose(const Settings &settings, obs_source_t *attached) const
+	{
+		const bool scoped = settings.auto_scene_source_in_game_scene;
+		if (attached && !obs_source_removed(attached) && (!scoped || contains(attached)))
+			return attached;
+
+		if (!settings.auto_scene_game_source_uuid.empty()) {
+			OBSSourceAutoRelease saved = obs_get_source_by_uuid(settings.auto_scene_game_source_uuid.c_str());
+			if (is_game_capture(saved) && (!scoped || contains(saved)))
+				return saved.Get();
+		}
+		for (const auto &source : sources)
+			if (settings.auto_scene_game_source == obs_source_get_name(source))
+				return source;
+
+		// Old settings stored just a name. Preserve named external captures, but don't let the stock
+		// English name in an unrelated scene override visible candidates in the configured Game scene.
+		if (!scoped && settings.auto_scene_game_source != DEFAULT_GAME_CAPTURE_NAME) {
+			OBSSourceAutoRelease named = live_source(settings.auto_scene_game_source);
+			if (is_game_capture(named) && !SceneCaptures(root, false).contains(named))
+				return named.Get();
+		}
+		if (sources.size() == 1)
+			return sources.front();
+		return nullptr;
+	}
+};
+
+void Plugin::update_capture_selection(Settings &next, bool explicitly_pick_capture)
+{
+	if (explicitly_pick_capture || next.auto_scene_game_source != current.auto_scene_game_source) {
+		// A manual choice may intentionally watch a capture outside the Game scene.
+		OBSSourceAutoRelease source = live_source(next.auto_scene_game_source);
+		next.auto_scene_game_source_uuid = is_game_capture(source) ? obs_source_get_uuid(source) : "";
+		OBSSourceAutoRelease game = live_source(next.auto_scene_game);
+		next.auto_scene_source_in_game_scene = is_game_capture(source) && SceneCaptures(obs_scene_from_source(game), false).contains(source);
+		if (next.auto_scene_game_source != current.auto_scene_game_source || next.auto_scene_game_source_uuid != current.auto_scene_game_source_uuid ||
+		    next.auto_scene_source_in_game_scene != current.auto_scene_source_in_game_scene)
+			auto_scene_detach();
+	} else if (next.auto_scene_game != current.auto_scene_game && next.auto_scene_source_in_game_scene) {
+		next.auto_scene_game_source_uuid.clear();
+		auto_scene_detach();
+	}
 }
 
 void Plugin::set_auto_state(AutoSceneState state, const std::string &log_text)
@@ -155,16 +248,9 @@ void Plugin::capture_unhooked(void *data, calldata_t *cd)
 
 // Takes the game capture: a reference, its hooked/unhooked signals, and a "showing" reference so that it keeps
 // hooking while the Desktop scene is on air.
-bool Plugin::auto_scene_attach(const std::string &source_name)
+void Plugin::auto_scene_attach(obs_source_t *source)
 {
-	obs_source_t *source = live_source(source_name);
-	if (!source)
-		return false;
-	const char *id = obs_source_get_unversioned_id(source);
-	if (!id || strcmp(id, "game_capture") != 0) {
-		obs_source_release(source);
-		return false;
-	}
+	auto_source = obs_source_get_ref(source);
 	machine.emplace();
 	if (obs_source_get_width(source) > 0) // already capturing: `hooked` will not fire again
 		machine->hooked_exe = HOOKED_EXE_UNKNOWN;
@@ -174,15 +260,13 @@ bool Plugin::auto_scene_attach(const std::string &source_name)
 	obs_source_inc_showing(source);
 	showing_held = true;
 	rehook_phase.clear();
-	auto_source = source;
 	if (!luma)
 		luma = new LumaSampler();
 	{
 		std::lock_guard lock(luma->mutex);
-		luma->source_name = source_name;
+		luma->source_uuid = obs_source_get_uuid(source);
 	}
 	push_key_config();
-	return true;
 }
 
 void Plugin::auto_scene_detach()
@@ -190,6 +274,7 @@ void Plugin::auto_scene_detach()
 	if (obs_source_t *source = auto_source) {
 		auto_source = nullptr;
 		machine.reset();
+		black_guard.observe(now_mono(), std::nullopt);
 		signal_handler_t *handler = obs_source_get_signal_handler(source);
 		signal_handler_disconnect(handler, "hooked", capture_hooked, this);
 		signal_handler_disconnect(handler, "unhooked", capture_unhooked, this);
@@ -199,7 +284,7 @@ void Plugin::auto_scene_detach()
 		rehook_phase.clear();
 		if (luma) {
 			std::lock_guard lock(luma->mutex);
-			luma->source_name.clear();
+			luma->source_uuid.clear();
 			luma->luma = -1;
 		}
 		obs_source_release(source);
@@ -233,9 +318,10 @@ std::optional<std::array<std::string, 3>> Plugin::auto_scene_prepare(const std::
 		set_auto_state(AutoSceneState::Off, "off");
 		return std::nullopt;
 	}
-	const std::string &game = current.auto_scene_game, &desktop = current.auto_scene_desktop,
-			  &source_name = current.auto_scene_game_source;
-	if (game == desktop || !scene_exists(game) || !scene_exists(desktop)) {
+	const std::string &game = current.auto_scene_game, &desktop = current.auto_scene_desktop;
+	OBSSourceAutoRelease game_source = live_source(game);
+	obs_scene_t *game_scene = obs_scene_from_source(game_source);
+	if (game == desktop || !game_scene || !scene_exists(desktop)) {
 		auto_scene_detach();
 		set_auto_state(AutoSceneState::WaitingScenes, std::format("waiting for scenes '{}' and '{}'", game, desktop));
 		return std::nullopt;
@@ -265,14 +351,31 @@ std::optional<std::array<std::string, 3>> Plugin::auto_scene_prepare(const std::
 		log_line("Auto scene: no other OBS is running any more; resuming game capture.");
 	}
 
-	if (auto_source) {
-		const char *name = obs_source_get_name(auto_source);
-		if (obs_source_removed(auto_source) || !name || source_name != name)
-			auto_scene_detach();
+	SceneCaptures captures(game_scene);
+	OBSSource selected = captures.choose(current, auto_source);
+	if (auto_source != selected.Get()) {
+		auto_scene_detach();
+		if (selected)
+			auto_scene_attach(selected);
 	}
-	if (!auto_source && !auto_scene_attach(source_name)) {
-		set_auto_state(AutoSceneState::WaitingSource, std::format("waiting for game capture source '{}'", source_name));
+	if (!selected) {
+		if (captures.sources.size() > 1)
+			set_auto_state(AutoSceneState::AmbiguousSource,
+				       std::format("multiple visible game capture sources in '{}'; choose a source in Moments", game));
+		else
+			set_auto_state(AutoSceneState::WaitingSource, std::format("waiting for game capture source '{}'", current.auto_scene_game_source));
 		return std::nullopt;
+	}
+	const std::string source_name = obs_source_get_name(selected);
+	const char *uuid = obs_source_get_uuid(selected);
+	const bool in_scene = captures.contains(selected);
+	if (current.auto_scene_game_source != source_name || current.auto_scene_game_source_uuid != uuid ||
+	    current.auto_scene_source_in_game_scene != in_scene) {
+		current.auto_scene_game_source = source_name;
+		current.auto_scene_game_source_uuid = uuid;
+		current.auto_scene_source_in_game_scene = in_scene;
+		save();
+		emit state_changed();
 	}
 	set_auto_state(AutoSceneState::On, std::format("on ('{}' / '{}', source '{}')", game, desktop, source_name));
 	return std::array<std::string, 3>{game, desktop, source_name};

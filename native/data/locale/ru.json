@@ -59,6 +59,7 @@
  "Another OBS is running, so its game hook is left alone": "Запущен ещё один экземпляр OBS. Автопереключение сцен приостановлено.",
  "Starting...": "Запуск...",
  "Game capture source \"%1\" was not found": "Не найден источник захвата игры «%1»",
+ "Multiple game captures in \"%1\". Choose a game capture source in Moments.": "В сцене «%1» несколько источников захвата игры. Выберите нужный источник в разделе «Моменты».",
  "On": "Включено",
  "Waiting for a fullscreen game": "Ожидание полноэкранной игры",
  "%1 is capturing a game": "%1 захватывает игру",

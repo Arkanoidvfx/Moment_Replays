@@ -59,6 +59,7 @@
  "Another OBS is running, so its game hook is left alone": "另一个 OBS 实例正在运行，已暂停自动切换，以免干扰其游戏采集。",
  "Starting...": "正在启动...",
  "Game capture source \"%1\" was not found": "找不到游戏采集来源“%1”",
+ "Multiple game captures in \"%1\". Choose a game capture source in Moments.": "场景“%1”中有多个游戏采集来源。请在“精彩时刻”中选择游戏采集来源。",
  "On": "开启",
  "Waiting for a fullscreen game": "正在等待全屏游戏",
  "%1 is capturing a game": "%1 正在采集游戏",

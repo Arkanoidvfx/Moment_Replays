@@ -59,6 +59,7 @@
  "Another OBS is running, so its game hook is left alone": "Hay otra instancia de OBS abierta. El cambio automático de escena está en pausa.",
  "Starting...": "Iniciando…",
  "Game capture source \"%1\" was not found": "No se encuentra la fuente de captura de juego «%1»",
+ "Multiple game captures in \"%1\". Choose a game capture source in Moments.": "La escena «%1» tiene varias fuentes de captura de juego. Elige una en «Momentos».",
  "On": "Activado",
  "Waiting for a fullscreen game": "Esperando un juego a pantalla completa",
  "%1 is capturing a game": "%1 está capturando un juego",
