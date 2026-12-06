@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(moment-replays VERSION 2.0.4 LANGUAGES CXX)
+project(moment-replays VERSION 2.0.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +16,11 @@ file(GLOB TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
 if(TEST_SOURCES)
   add_executable(mr_tests ${TEST_SOURCES})
   target_link_libraries(mr_tests PRIVATE mr_core)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/audio_probe.cpp")
+  add_executable(audio_probe tools/audio_probe.cpp) # core/appaudio without OBS: tools/audio_test.py
+  target_link_libraries(audio_probe PRIVATE mr_core)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/parity.cpp")

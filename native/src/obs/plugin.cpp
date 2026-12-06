@@ -1322,9 +1322,12 @@ MODULE_EXPORT const char *obs_module_description(void)
 	       "Moment Player.";
 }
 
+void mr_register_app_audio(); // app_audio_source.cpp
+
 bool obs_module_load(void)
 {
 	new mr::Plugin();
+	mr_register_app_audio();
 	return true;
 }
 

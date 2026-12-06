@@ -2,6 +2,12 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.5 — Windows native plugin
+
+- New audio source **Moment Audio (one program, or all but one)**: records the sound of one program alone, or all PC sound except that program. With two of them a program such as Discord stays out of the main mix and gets an audio track of its own.
+- The program is found by its process name, so it is recorded while minimized to the tray, and picked up again after it restarts.
+- Requires Windows 10 version 2004 or later.
+
 ## v2.0.4 — Windows native plugin
 
 - Closing OBS with automatic Game/Desktop switching enabled now restores your original Game Capture settings without restarting the capture hook during shutdown.

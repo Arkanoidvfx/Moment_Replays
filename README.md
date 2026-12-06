@@ -4,13 +4,15 @@ Moment Replays saves and organizes OBS replay-buffer clips on Windows.
 
 ## Native plugin for Windows x64
 
-[Download Moment Replays 2.0.4](https://github.com/Arkanoidvfx/Moment_Replays/releases/download/v2.0.4/Moment-Replays-v2.0.4-windows-x64.zip) for OBS Studio 30 or later. The ZIP contains layouts for OBS 30–32 and for OBS 33 and later. Follow the included README, then open **Tools → Moment Replays** in OBS.
+[Download Moment Replays 2.0.5](https://github.com/Arkanoidvfx/Moment_Replays/releases/download/v2.0.5/Moment-Replays-v2.0.5-windows-x64.zip) for OBS Studio 30 or later. The ZIP contains layouts for OBS 30–32 and for OBS 33 and later. Follow the included README, then open **Tools → Moment Replays** in OBS.
 
 Under **Moments**, enable **Auto-switch Game and Desktop scenes** to let your selected Game Capture follow the active game in a window or fullscreen. Moment Replays switches to the game scene once capture starts and returns to the desktop scene when you switch away.
 
+To record one program, such as Discord, on an audio track of its own, add the source **Moment Audio (one program, or all but one)** and enter the program's file name, for example `Discord.exe`. Pick its track in **Advanced Audio Properties**. To keep that program out of your main mix, add a second one with **Everything except this program** ticked and disable OBS's own Desktop Audio. The program is found by its process name, so it is recorded while minimized to the tray too. Requires Windows 10 version 2004 or later.
+
 The native plugin checks for updates when OBS starts. After an update downloads, restart OBS to load it. If you use the Python edition and want to switch, keep the script's settings and remove the script from **Tools → Scripts** when installing the plugin.
 
-[Native source and build instructions](native) · [2.0.4 release notes](https://github.com/Arkanoidvfx/Moment_Replays/releases/tag/v2.0.4)
+[Native source and build instructions](native) · [2.0.5 release notes](https://github.com/Arkanoidvfx/Moment_Replays/releases/tag/v2.0.5)
 
 ## Python script
 
