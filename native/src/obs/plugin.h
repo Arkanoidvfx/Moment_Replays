@@ -98,6 +98,7 @@ private:
 	void save();
 	void register_hotkeys();
 	void skip_crash_prompt();
+	void autostart_buffer();
 	void store_hotkeys();
 
 	// replay saves

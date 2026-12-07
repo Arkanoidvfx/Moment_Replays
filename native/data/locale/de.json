@@ -147,6 +147,8 @@
  "OBS start": "OBS-Start",
  "Don't ask about Safe Mode after a crash": "Nach einem Absturz die Frage zum abgesicherten Modus überspringen",
  "After a crash or a forced close OBS asks at its next start whether to run in Safe Mode. With this on it does not ask, unless OBS failed while starting. Safe Mode stays available: start OBS with --safe-mode. Turning this off takes effect from the next OBS start.": "Nach einem Absturz oder erzwungenen Beenden fragt OBS beim nächsten Start nach dem abgesicherten Modus. Diese Option überspringt die Frage, außer wenn OBS beim Start abgestürzt ist. Mit --safe-mode lässt sich OBS weiterhin im abgesicherten Modus starten. Das Ausschalten der Option wirkt ab dem nächsten OBS-Start.",
+ "Start the replay buffer with OBS": "Replaypuffer mit OBS starten",
+ "The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, replays cannot be saved until you press Start Replay Buffer in OBS.": "Der Replaypuffer startet bei jedem Start von OBS von selbst, egal wie OBS geöffnet wurde. Ist dies aus, lassen sich keine Replays speichern, bis in OBS „Replaypuffer starten“ gedrückt wird.",
  "Settings": "Einstellungen",
  "Settings file": "Einstellungsdatei",
  "Taken over from the script": "Vom Skript übernommene Einstellungen",

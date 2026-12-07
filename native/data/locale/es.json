@@ -147,6 +147,8 @@
  "OBS start": "Inicio de OBS",
  "Don't ask about Safe Mode after a crash": "Omitir la pregunta sobre el modo seguro tras un cierre inesperado",
  "After a crash or a forced close OBS asks at its next start whether to run in Safe Mode. With this on it does not ask, unless OBS failed while starting. Safe Mode stays available: start OBS with --safe-mode. Turning this off takes effect from the next OBS start.": "Tras un cierre inesperado o forzado, OBS pregunta en el siguiente inicio si quieres activar el modo seguro. Esta opción omite la pregunta, salvo que el fallo se haya producido al iniciar OBS. Puedes iniciar OBS en modo seguro con --safe-mode. Si desactivas esta opción, el cambio se aplicará la próxima vez que inicies OBS.",
+ "Start the replay buffer with OBS": "Iniciar el búfer de repetición con OBS",
+ "The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, replays cannot be saved until you press Start Replay Buffer in OBS.": "El búfer de repetición se inicia solo cada vez que se abre OBS, sea cual sea la forma de abrirlo. Si se desactiva, no se pueden guardar repeticiones hasta pulsar «Iniciar el búfer de repetición» en OBS.",
  "Settings": "Ajustes",
  "Settings file": "Archivo de ajustes",
  "Taken over from the script": "Ajustes importados del script",

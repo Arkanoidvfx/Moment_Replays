@@ -147,6 +147,8 @@
  "OBS start": "Démarrage d’OBS",
  "Don't ask about Safe Mode after a crash": "Ignorer la demande de démarrage en mode sans échec après un plantage",
  "After a crash or a forced close OBS asks at its next start whether to run in Safe Mode. With this on it does not ask, unless OBS failed while starting. Safe Mode stays available: start OBS with --safe-mode. Turning this off takes effect from the next OBS start.": "Après un plantage ou un arrêt forcé, OBS propose le mode sans échec au démarrage suivant. Cette option masque la demande, sauf si OBS a planté pendant le démarrage. Pour lancer manuellement le mode sans échec, utilisez --safe-mode. La désactivation de cette option prend effet au prochain démarrage d’OBS.",
+ "Start the replay buffer with OBS": "Démarrer le tampon de relecture avec OBS",
+ "The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, replays cannot be saved until you press Start Replay Buffer in OBS.": "Le tampon de relecture démarre tout seul à chaque ouverture d’OBS, quelle que soit la façon de l’ouvrir. Si cette option est désactivée, aucune relecture ne peut être enregistrée tant que vous n’avez pas cliqué sur « Démarrer le tampon de relecture » dans OBS.",
  "Settings": "Paramètres",
  "Settings file": "Fichier de paramètres",
  "Taken over from the script": "Paramètres importés du script",

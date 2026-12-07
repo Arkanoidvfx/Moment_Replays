@@ -147,6 +147,8 @@
  "OBS start": "OBS の起動",
  "Don't ask about Safe Mode after a crash": "クラッシュ後にセーフモードを確認しない",
  "After a crash or a forced close OBS asks at its next start whether to run in Safe Mode. With this on it does not ask, unless OBS failed while starting. Safe Mode stays available: start OBS with --safe-mode. Turning this off takes effect from the next OBS start.": "クラッシュや強制終了の後、OBS は次回の起動時にセーフモードで実行するか確認します。オンにすると確認しません。ただし OBS が起動の途中で失敗した場合は確認します。セーフモードは引き続き使えます: --safe-mode を付けて OBS を起動してください。オフにした場合は次回の OBS 起動から有効になります。",
+ "Start the replay buffer with OBS": "OBS の起動時にリプレイバッファを開始する",
+ "The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, replays cannot be saved until you press Start Replay Buffer in OBS.": "OBS をどの方法で開いても、起動するたびにリプレイバッファが自動で開始されます。オフにすると、OBS で「リプレイバッファ開始」を押すまでリプレイを保存できません。",
  "Settings": "設定",
  "Settings file": "設定ファイル",
  "Taken over from the script": "スクリプトから引き継ぎ済み",

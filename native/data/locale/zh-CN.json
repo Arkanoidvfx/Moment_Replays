@@ -147,6 +147,8 @@
  "OBS start": "OBS 启动",
  "Don't ask about Safe Mode after a crash": "崩溃后跳过安全模式提示",
  "After a crash or a forced close OBS asks at its next start whether to run in Safe Mode. With this on it does not ask, unless OBS failed while starting. Safe Mode stays available: start OBS with --safe-mode. Turning this off takes effect from the next OBS start.": "OBS 崩溃或被强制关闭后，下次启动时会询问是否以安全模式运行。开启后不再询问，除非 OBS 是在启动过程中出错。安全模式仍然可用：用 --safe-mode 启动 OBS。关闭此项从下次启动 OBS 起生效。",
+ "Start the replay buffer with OBS": "随 OBS 启动回放缓存",
+ "The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, replays cannot be saved until you press Start Replay Buffer in OBS.": "每次打开 OBS 时回放缓存都会自动启动，不论以哪种方式打开。关闭后，在 OBS 中点击“启动回放缓存”之前无法保存回放。",
  "Settings": "设置",
  "Settings file": "设置文件",
  "Taken over from the script": "已从脚本导入设置",

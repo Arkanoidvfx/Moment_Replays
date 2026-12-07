@@ -147,6 +147,8 @@
  "OBS start": "Запуск OBS",
  "Don't ask about Safe Mode after a crash": "Пропускати запит про безпечний режим після збою",
  "After a crash or a forced close OBS asks at its next start whether to run in Safe Mode. With this on it does not ask, unless OBS failed while starting. Safe Mode stays available: start OBS with --safe-mode. Turning this off takes effect from the next OBS start.": "Після збою чи примусового закриття під час наступного запуску OBS пропонує безпечний режим. Ця опція вимикає запит, крім випадків збою під час запуску. Щоб запустити OBS у безпечному режимі вручну, використовуйте --safe-mode. Вимкнення опції набуде чинності після перезапуску OBS.",
+ "Start the replay buffer with OBS": "Вмикати буфер повторів під час запуску OBS",
+ "The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, replays cannot be saved until you press Start Replay Buffer in OBS.": "Буфер повторів вмикається сам під час кожного запуску OBS, хоч як його відкрито. Якщо вимкнути, повтори не зберігаються, доки не натиснути «Запустити буфер повторів» в OBS.",
  "Settings": "Налаштування",
  "Settings file": "Файл налаштувань",
  "Taken over from the script": "Налаштування зі скрипту",

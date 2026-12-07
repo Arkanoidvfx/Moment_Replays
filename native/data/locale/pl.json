@@ -147,6 +147,8 @@
  "OBS start": "Uruchamianie OBS",
  "Don't ask about Safe Mode after a crash": "Pomijaj pytanie o tryb awaryjny po awarii",
  "After a crash or a forced close OBS asks at its next start whether to run in Safe Mode. With this on it does not ask, unless OBS failed while starting. Safe Mode stays available: start OBS with --safe-mode. Turning this off takes effect from the next OBS start.": "Po awarii lub wymuszonym zamknięciu OBS przy następnym uruchomieniu pyta, czy włączyć tryb awaryjny. Ta opcja pomija pytanie, chyba że do awarii doszło w trakcie uruchamiania. Tryb awaryjny można nadal włączyć parametrem --safe-mode. Wyłączenie tej opcji zacznie obowiązywać od następnego uruchomienia OBS.",
+ "Start the replay buffer with OBS": "Włączaj nagrywanie powtórek razem z OBS",
+ "The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, replays cannot be saved until you press Start Replay Buffer in OBS.": "Nagrywanie powtórek włącza się samo przy każdym uruchomieniu OBS, niezależnie od sposobu uruchomienia. Po wyłączeniu tej opcji powtórek nie da się zapisać, dopóki nie włączysz nagrywania powtórek w OBS.",
  "Settings": "Ustawienia",
  "Settings file": "Plik ustawień",
  "Taken over from the script": "Ustawienia zaimportowane ze skryptu",

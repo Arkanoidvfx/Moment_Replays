@@ -2,6 +2,12 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.6 — Windows native plugin
+
+- The replay buffer starts by itself when OBS opens, whichever way OBS was opened. Before, OBS only started it from a shortcut with `--startreplaybuffer`, so an OBS opened from the Start menu could not save replays until the buffer was started by hand.
+- New setting **Start the replay buffer with OBS** on the Updates page, under OBS start; on by default.
+- Nothing is started while the scenes have no video source, and a buffer you stop stays stopped until OBS is opened again.
+
 ## v2.0.5 — Windows native plugin
 
 - New audio source **Moment Audio (one program, or all but one)**: records the sound of one program alone, or all PC sound except that program. With two of them a program such as Discord stays out of the main mix and gets an audio track of its own.

@@ -1611,6 +1611,15 @@ QWidget *SettingsWindow::page_updates()
 	crash.controls->addWidget(crash_toggle);
 	connect(crash_toggle, &ToggleSwitch::toggled, this, [this](bool on) { commit([&](Settings &next) { next.skip_crash_prompt = on; }); });
 	start_card->add(crash.widget);
+	Row autostart = make_row(T("Start the replay buffer with OBS"),
+				 T("The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, "
+				   "replays cannot be saved until you press Start Replay Buffer in OBS."));
+	auto *autostart_toggle = new ToggleSwitch();
+	autostart_toggle->setChecked(plugin->settings().replay_buffer_autostart);
+	autostart.controls->addWidget(autostart_toggle);
+	connect(autostart_toggle, &ToggleSwitch::toggled, this,
+		[this](bool on) { commit([&](Settings &next) { next.replay_buffer_autostart = on; }); });
+	start_card->add(autostart.widget);
 	body->addWidget(start_card);
 
 	body->addWidget(heading(T("Settings")));

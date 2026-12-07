@@ -5,6 +5,7 @@
 #include "core/sound.h"
 
 #include <QAction>
+#include <QCoreApplication>
 #include <QMainWindow>
 
 #include <util/config-file.h>
@@ -279,6 +280,7 @@ void Plugin::on_event(enum obs_frontend_event event)
 			recording_active = obs_frontend_recording_active();
 			if (obs_frontend_replay_buffer_active() && !buffer_active)
 				on_buffer_started(false);
+			QTimer::singleShot(0, this, [this] { autostart_buffer(); }); // not from inside OBS's own event
 			if (!test_mode())
 				check_updates(false);
 			if (QString shots = qEnvironmentVariable("MOMENT_REPLAYS_TEST_SHOTS"); test_mode() && !shots.isEmpty())
@@ -511,6 +513,35 @@ void Plugin::skip_crash_prompt()
 		logf("Crash question: {} start marker(s) of OBS removed; OBS will not ask about Safe Mode at its next start. "
 		     "Safe Mode is still there: start OBS with --safe-mode.",
 		     removed);
+}
+
+// OBS starts its replay buffer only when its command line says so. Opened from the Start menu or the desktop it would run
+// without one, and nothing could be saved until the user noticed. With --startreplaybuffer OBS does it itself: a second
+// request beside that one could bring OBS's questions (no sources, low disk space) up twice.
+void Plugin::autostart_buffer()
+{
+	if (!current.replay_buffer_autostart || closing || obs_frontend_replay_buffer_active() || refresh_paused())
+		return;
+	if (QCoreApplication::arguments().contains("--startreplaybuffer", Qt::CaseInsensitive))
+		return;
+	// OBS counts the same way before any output starts, and with none it asks "only a blank screen, are you sure?".
+	bool video = false;
+	obs_enum_sources(
+		[](void *found, obs_source_t *source) {
+			*static_cast<bool *>(found) = obs_source_get_output_flags(source) & OBS_SOURCE_VIDEO;
+			return !*static_cast<bool *>(found);
+		},
+		&video);
+	if (!video) {
+		log_line("Replay buffer: not started with OBS, the scenes have no video source yet.");
+		return;
+	}
+	log_line("Replay buffer: asking OBS to start it (the setting \"Start the replay buffer with OBS\").");
+	obs_frontend_replay_buffer_start();
+	QTimer::singleShot(10000, this, [this] {
+		if (!closing && !obs_frontend_replay_buffer_active())
+			log_line("Replay buffer: it did not start. It is off in OBS's Output settings, or OBS asked a question first.");
+	});
 }
 
 // ---- hotkeys ----

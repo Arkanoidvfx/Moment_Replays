@@ -147,6 +147,8 @@
  "OBS start": "OBS शुरू करते समय",
  "Don't ask about Safe Mode after a crash": "क्रैश के बाद सुरक्षित मोड में चलाने के लिए न पूछें",
  "After a crash or a forced close OBS asks at its next start whether to run in Safe Mode. With this on it does not ask, unless OBS failed while starting. Safe Mode stays available: start OBS with --safe-mode. Turning this off takes effect from the next OBS start.": "क्रैश या जबरन बंद होने के बाद, अगली बार शुरू होते समय OBS पूछता है कि सुरक्षित मोड में चलाना है या नहीं। यह विकल्प चालू हो तो सवाल तभी दिखेगा जब OBS शुरू होते समय क्रैश हुआ हो। सुरक्षित मोड के लिए OBS को --safe-mode के साथ शुरू कर सकते हैं। विकल्प बंद करने का असर अगली बार OBS शुरू होने पर होगा।",
+ "Start the replay buffer with OBS": "OBS के साथ रीप्ले बफ़र शुरू करें",
+ "The replay buffer starts by itself whenever OBS opens, whichever way it was opened. With this off, replays cannot be saved until you press Start Replay Buffer in OBS.": "OBS जब भी खुलता है, रीप्ले बफ़र अपने-आप शुरू हो जाता है, चाहे OBS किसी भी तरीके से खोला गया हो। इसे बंद करने पर, जब तक आप OBS में रीप्ले बफ़र शुरू नहीं करते, रीप्ले सेव नहीं किए जा सकते।",
  "Settings": "सेटिंग्स",
  "Settings file": "सेटिंग्स फ़ाइल",
  "Taken over from the script": "स्क्रिप्ट से लिया गया",

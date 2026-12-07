@@ -49,7 +49,8 @@ inline constexpr const char *HOTKEY_NAMES[] = {"save_buffer_half", "save_buffer_
 	X(auto_scene_source_in_game_scene, false) \
 	X(write_moment_metadata, true) \
 	X(record_inputs, false) \
-	X(skip_crash_prompt, true) /* plugin only: OBS's "Crash Detected, run in Safe Mode?" question is not asked */
+	X(skip_crash_prompt, true) /* plugin only: OBS's "Crash Detected, run in Safe Mode?" question is not asked */ \
+	X(replay_buffer_autostart, true) /* plugin only: the replay buffer starts with OBS, however OBS was opened */
 
 #define MR_INT_SETTINGS(X) \
 	X(clips_naming_mode, 1) \
