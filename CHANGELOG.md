@@ -2,6 +2,10 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.8 — Windows native plugin
+
+- Checks for updates every 6 hours while OBS runs, not only when OBS starts. OBS often stays in the tray for days; a fix found only at startup started working after two OBS restarts, now after one.
+
 ## v2.0.7 — Windows native plugin
 
 - Fixes replays stuck on one frame. When the graphics driver resets (a hung GPU, error 887A0006 in the OBS log), OBS recovers only while its preview is on screen. Running in the tray, it kept recording the last frame until it was restarted, and the preview came up broken. Moment Replays now notices the reset within seconds and has OBS recover by itself.

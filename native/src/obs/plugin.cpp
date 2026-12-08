@@ -226,6 +226,8 @@ Plugin::Plugin()
 		device_guard_tick();
 	});
 	device_watch.start(3000);
+	// OBS often runs in the tray for days: a release found only at startup would wait for two restarts.
+	connect(&update_timer, &QTimer::timeout, this, [this] { check_updates(false); });
 
 	logf("Loaded, version {}. Settings: {}", VERSION, path_u8(own_settings_path));
 	logf("Plugin folder: {} ({})", path_u8(bin_dir), location_kind());
@@ -249,6 +251,7 @@ void Plugin::shutdown()
 	forced_watchdog.stop();
 	alt_watchdog.stop();
 	device_watch.stop();
+	update_timer.stop();
 	device_guard_stop();
 	obs_frontend_remove_event_callback(frontend_event, this);
 	signal_handler_disconnect(obs_get_signal_handler(), "hotkey_bindings_changed", bindings_changed, this);
@@ -297,8 +300,12 @@ void Plugin::on_event(enum obs_frontend_event event)
 			if (obs_frontend_replay_buffer_active() && !buffer_active)
 				on_buffer_started(false);
 			QTimer::singleShot(0, this, [this] { autostart_buffer(); }); // not from inside OBS's own event
-			if (!test_mode())
+			if (!test_mode()) {
 				check_updates(false);
+				// MOMENT_REPLAYS_UPDATE_EVERY_S: for the update test only.
+				int every_s = std::max(60, qEnvironmentVariableIntValue("MOMENT_REPLAYS_UPDATE_EVERY_S"));
+				update_timer.start(qEnvironmentVariableIsSet("MOMENT_REPLAYS_UPDATE_EVERY_S") ? every_s * 1000 : 6 * 3600 * 1000);
+			}
 			if (QString shots = qEnvironmentVariable("MOMENT_REPLAYS_TEST_SHOTS"); test_mode() && !shots.isEmpty())
 				QTimer::singleShot(12000, this, [this, shots] {
 					show_window();
@@ -1300,6 +1307,8 @@ void Plugin::check_updates(bool by_user)
 			this,
 			[this, result] {
 				update = result;
+				if (result.state == UpdateResult::Installed)
+					update_timer.stop(); // the new version waits for the next OBS start; nothing more to fetch
 				update_done = true;
 				update_busy = false;
 				static const char *states[] = {"up to date", "a new version was installed; it starts with the next OBS start",

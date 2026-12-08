@@ -163,7 +163,7 @@ private:
 	std::vector<std::pair<std::string, obs_hotkey_id>> hotkey_ids;
 	bool hotkeys_loading = false;
 
-	QTimer ticker, open_wait, forced_watchdog, alt_watchdog, mark_stop, device_watch;
+	QTimer ticker, open_wait, forced_watchdog, alt_watchdog, mark_stop, device_watch, update_timer;
 	QPointer<SettingsWindow> window;
 	bool closing = false, paused = false, has_ffmpeg = false, obs_started = false;
 	std::atomic<bool> unloading{false};
