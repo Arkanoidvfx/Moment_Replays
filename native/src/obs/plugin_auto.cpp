@@ -589,7 +589,10 @@ std::optional<std::array<std::string, 3>> Plugin::auto_scene_prepare(const std::
 			switch_scene(desktop);
 		return std::nullopt;
 	}
-	if (!fresh) { // never attach on a stale "no other OBS"
+	// Never attach on a stale "no other OBS". A capture that is attached stays: a late answer (a busy PC while a game
+	// starts) used to let go of it and take it again, and every such re-hook of a running game can hang OBS's
+	// graphics device.
+	if (!fresh && !auto_source) {
 		auto_scene_detach();
 		set_auto_state(AutoSceneState::Checking, "checking whether another OBS is running");
 		return std::nullopt;

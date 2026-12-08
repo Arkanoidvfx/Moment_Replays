@@ -2,6 +2,11 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.7 — Windows native plugin
+
+- Fixes replays stuck on one frame. When the graphics driver resets (a hung GPU, error 887A0006 in the OBS log), OBS recovers only while its preview is on screen. Running in the tray, it kept recording the last frame until it was restarted, and the preview came up broken. Moment Replays now notices the reset within seconds and has OBS recover by itself.
+- Game/Desktop auto-switching no longer re-hooks a running game when the check for another OBS answers late. Each of those re-hooks could trigger such a reset.
+
 ## v2.0.6 — Windows native plugin
 
 - The replay buffer starts by itself when OBS opens, whichever way OBS was opened. Before, OBS only started it from a shortcut with `--startreplaybuffer`, so an OBS opened from the Start menu could not save replays until the buffer was started by hand.

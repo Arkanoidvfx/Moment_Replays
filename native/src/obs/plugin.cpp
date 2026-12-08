@@ -212,6 +212,20 @@ Plugin::Plugin()
 	});
 	mark_stop.setSingleShot(true);
 	connect(&mark_stop, &QTimer::timeout, this, [] { stop_sound(); });
+	connect(&device_watch, &QTimer::timeout, this, [this] {
+		if (device_guard_take_recovered() && buffer_before_loss) {
+			// The encoder may not survive the rebuild: a buffer that ran before the loss runs after it.
+			QTimer::singleShot(5000, this, [this] {
+				if (closing || obs_frontend_replay_buffer_active())
+					return;
+				log_line("Graphics guard: the replay buffer stopped with the graphics device; starting it again.");
+				obs_frontend_replay_buffer_start();
+			});
+		}
+		buffer_before_loss = buffer_active;
+		device_guard_tick();
+	});
+	device_watch.start(3000);
 
 	logf("Loaded, version {}. Settings: {}", VERSION, path_u8(own_settings_path));
 	logf("Plugin folder: {} ({})", path_u8(bin_dir), location_kind());
@@ -234,6 +248,8 @@ void Plugin::shutdown()
 	open_wait.stop();
 	forced_watchdog.stop();
 	alt_watchdog.stop();
+	device_watch.stop();
+	device_guard_stop();
 	obs_frontend_remove_event_callback(frontend_event, this);
 	signal_handler_disconnect(obs_get_signal_handler(), "hotkey_bindings_changed", bindings_changed, this);
 	if (window)

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(moment-replays VERSION 2.0.6 LANGUAGES CXX)
+project(moment-replays VERSION 2.0.7 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -46,4 +46,11 @@ if(MR_BUILD_PLUGIN)
   target_include_directories(moment-replays PRIVATE src ${OBS_SRC}/libobs ${OBS_SRC}/UI/obs-frontend-api)
   target_link_directories(moment-replays PRIVATE ${DEPS}/implib)
   target_link_libraries(moment-replays PRIVATE mr_core obs obs-frontend-api Qt6::Core Qt6::Gui Qt6::Widgets)
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/tdr_plugin.cpp")
+    add_library(mr-test-tdr MODULE tools/tdr_plugin.cpp) # test only: hangs OBS's graphics device (live_test.py deviceloss)
+    target_include_directories(mr-test-tdr PRIVATE ${OBS_SRC}/libobs)
+    target_link_directories(mr-test-tdr PRIVATE ${DEPS}/implib)
+    target_link_libraries(mr-test-tdr PRIVATE obs d3dcompiler)
+  endif()
 endif()

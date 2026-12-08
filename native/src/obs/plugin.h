@@ -163,13 +163,13 @@ private:
 	std::vector<std::pair<std::string, obs_hotkey_id>> hotkey_ids;
 	bool hotkeys_loading = false;
 
-	QTimer ticker, open_wait, forced_watchdog, alt_watchdog, mark_stop;
+	QTimer ticker, open_wait, forced_watchdog, alt_watchdog, mark_stop, device_watch;
 	QPointer<SettingsWindow> window;
 	bool closing = false, paused = false, has_ffmpeg = false, obs_started = false;
 	std::atomic<bool> unloading{false};
 
 	// replay buffer
-	bool buffer_active = false;
+	bool buffer_active = false, buffer_before_loss = false;
 	std::optional<double> buffer_started_at;
 	int buffer_max_time = 0;
 	std::deque<std::string> exe_history;
@@ -225,5 +225,10 @@ private:
 
 Plugin *plugin(); // nullptr before load and after unload
 bool test_mode(); // MOMENT_REPLAYS_TEST is set: no sounds, nothing is opened, no network
+
+// device_guard.cpp: makes OBS rebuild a lost graphics device while it has no preview window.
+void device_guard_tick(); // UI thread, every few seconds
+bool device_guard_take_recovered();
+void device_guard_stop();
 
 } // namespace mr
