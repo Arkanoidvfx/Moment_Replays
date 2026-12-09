@@ -5,6 +5,7 @@
 #include "util.h"
 
 #include <atomic>
+#include <optional>
 
 namespace mr {
 
@@ -20,5 +21,8 @@ bool av_trim_available();
 // Writes the last `seconds` of `in` to `out` (same container, from the keyframe at or before the cut).
 // `cancel` stops it (OBS is closing). A clip already no longer than `seconds` is copied whole.
 AvTrim av_trim_last_seconds(const fs::path &in, const fs::path &out, double seconds, const std::atomic<bool> &cancel);
+
+// The clip's real length in seconds read with OBS's FFmpeg (any container); nullopt = no FFmpeg or not readable.
+std::optional<double> av_clip_seconds(const fs::path &path);
 
 } // namespace mr

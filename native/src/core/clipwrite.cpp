@@ -11,9 +11,16 @@ static json clip_payload(const fs::path &clip, ClipInfoInputs &inputs)
 {
 	// The replay buffer starts a clip on a keyframe, so a "35 s" clip is often 1-4 s shorter, and every `t`
 	// must count from its real first frame.
-	if (auto real = read_mp4_duration(clip))
+	if (auto real = real_clip_seconds(clip))
 		inputs.duration = *real;
 	return build_moment_metadata(inputs);
+}
+
+std::optional<double> real_clip_seconds(const fs::path &clip)
+{
+	if (auto mp4 = read_mp4_duration(clip))
+		return mp4;
+	return av_clip_seconds(clip); // MKV, fragmented MP4: no moov length
 }
 
 static bool wait_or_cancel(double seconds, const std::atomic<bool> &cancel)
@@ -29,7 +36,8 @@ static bool wait_or_cancel(double seconds, const std::atomic<bool> &cancel)
 // True: stored, or the clip is gone (nothing more to do). False: use the sidecar.
 static bool store_in_mp4(const fs::path &clip, ClipInfoInputs &inputs, double retry_s, const std::atomic<bool> &cancel)
 {
-	double deadline = now_mono() + retry_s;
+	double deadline = now_mono() + retry_s, unchanged_since = now_mono();
+	std::uintmax_t last_size = 0;
 	for (;;) {
 		std::string reason;
 		try {
@@ -47,6 +55,16 @@ static bool store_in_mp4(const fs::path &clip, ClipInfoInputs &inputs, double re
 				return false;
 			}
 			reason = error.what();
+			// shortcut: fragments in a file that stopped growing = OBS's "fragmented MP4" format, which never becomes a
+			// plain MP4; OBS's hybrid MP4 rewrites its end within a second. Upgrade if a finished file is ever left in fragments.
+			std::error_code ec;
+			const std::uintmax_t size = fs::file_size(clip, ec);
+			if (ec || size != last_size)
+				unchanged_since = now_mono(), last_size = size;
+			else if (reason == MP4_FRAGMENTS && now_mono() - unchanged_since >= FRAGMENTED_SETTLE_S) {
+				log_line("The clip is a fragmented MP4; its info goes into a .moment.json file next to it.");
+				return false;
+			}
 		}
 		if (cancel || now_mono() >= deadline || !wait_or_cancel(INFO_RETRY_INTERVAL_S, cancel)) {
 			logf("The clip info cannot be stored inside the clip ({}).", reason);

@@ -2,6 +2,12 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.10 — Windows native plugin
+
+- "Second folder" is now called "alternative folder" in every language. Your keys and folders stay as they are.
+- Short clips work with MKV replays (the cut failed there).
+- MKV and fragmented MP4/MOV clips: the clip info has the clip's real length, so marks sit where they were pressed, and it is written at once instead of after 10 seconds.
+
 ## v2.0.9 — Windows native plugin
 
 - The short clip no longer needs ffmpeg.exe: it is cut with the FFmpeg libraries OBS already ships (OBS 30 and later). ffmpeg.exe in PATH is only a fallback now. The clip starts at the keyframe at or before the cut, so it can be up to one keyframe interval longer than asked.

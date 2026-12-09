@@ -893,7 +893,7 @@ fs::path Plugin::move_clip_override()
 
 void Plugin::forced_save(bool half)
 {
-	// Second folder and short clip: only with "Extra hotkeys" on, a running buffer, and one at a time.
+	// Alternative folder and short clip: only with "Extra hotkeys" on, a running buffer, and one at a time.
 	if (!current.show_override_folder_settings || !obs_frontend_replay_buffer_active() || forced_pending) {
 		save_requested_at.reset();
 		return;
@@ -1181,7 +1181,7 @@ void Plugin::info_written(const fs::path &clip, const std::string &where)
 	if (closing || last.path != path_u8(clip))
 		return;
 	last.info = where;
-	if (auto length = read_mp4_duration(clip))
+	if (auto length = real_clip_seconds(clip))
 		last.duration = *length;
 	if (where == "mp4") {
 		if (auto info = read_clip_info(clip)) {

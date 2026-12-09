@@ -866,7 +866,7 @@ QWidget *SettingsWindow::page_overview()
 			attention->add(make_row(title, sub, error ? G_ERROR : G_WARNING, false, error ? look.bad : look.warn).widget);
 		};
 		static const std::map<std::string, const char *> folder_names = {{"clips_base_path", "Clips folder"},
-										  {"clips_override_path", "Second clips folder"},
+										  {"clips_override_path", "Alternative clips folder"},
 										  {"recording_alt_folder", "Recordings folder"},
 										  {"clips_links_folder_path", "Shared folder"}};
 		for (auto &[key, problem] : problems)
@@ -930,17 +930,17 @@ QWidget *SettingsWindow::page_folders()
 
 	body->addWidget(heading(T("Extra hotkeys")));
 	auto *extra_card = new Card();
-	Row extra = make_row(T("Second folder, short clip, separate recordings"), T("Off: these three hotkeys do nothing"));
+	Row extra = make_row(T("Alternative folder, short clip, separate recordings"), T("Off: these three hotkeys do nothing"));
 	auto *extra_toggle = new ToggleSwitch();
 	extra_toggle->setChecked(s.show_override_folder_settings);
 	extra.controls->addWidget(extra_toggle);
 	connect(extra_toggle, &ToggleSwitch::toggled, this,
 		[this](bool on) { commit([&](Settings &next) { next.show_override_folder_settings = on; }); });
 
-	Row second = make_row(T("Second clips folder"), T("Empty: the clips folder"), 0, true);
-	QLabel *second_key = key_label({});
-	second.controls->addWidget(second_key);
-	QLineEdit *second_edit = folder_field(second, s.clips_override_path, {},
+	Row alternative = make_row(T("Alternative clips folder"), T("Empty: the clips folder"), 0, true);
+	QLabel *alternative_key = key_label({});
+	alternative.controls->addWidget(alternative_key);
+	QLineEdit *alternative_edit = folder_field(alternative, s.clips_override_path, {},
 					      [](Settings &next, const std::string &path) { next.clips_override_path = path; });
 
 	Row recordings = make_row(T("Recordings folder"), T("Full recordings, any drive. Empty: the clips folder"), 0, true);
@@ -963,7 +963,7 @@ QWidget *SettingsWindow::page_folders()
 	brief.controls->addWidget(percent_label);
 	connect(percent, &QSlider::valueChanged, this, [this](int value) { commit([&](Settings &next) { next.short_buffer_percent = value * 5; }); });
 
-	for (Row *row : {&extra, &second, &recordings, &brief})
+	for (Row *row : {&extra, &alternative, &recordings, &brief})
 		extra_card->add(row->widget);
 	body->addWidget(extra_card);
 
@@ -1064,7 +1064,7 @@ QWidget *SettingsWindow::page_folders()
 		commit([&](Settings &next) { next.app_other_names = names; });
 	});
 
-	Row clips_copy = clips, second_copy = second, recordings_copy = recordings, brief_copy = brief, shared_copy = shared;
+	Row clips_copy = clips, alternative_copy = alternative, recordings_copy = recordings, brief_copy = brief, shared_copy = shared;
 	refreshers.push_back([=, this]() mutable {
 		if (pages->currentIndex() != 1)
 			return;
@@ -1085,16 +1085,16 @@ QWidget *SettingsWindow::page_folders()
 		clips_edit->setPlaceholderText(native(plugin->obs_recording_path()));
 
 		bool on = now.show_override_folder_settings;
-		for (Row *row : {&second_copy, &recordings_copy, &brief_copy})
+		for (Row *row : {&alternative_copy, &recordings_copy, &brief_copy})
 			row->widget->setEnabled(on);
-		note(second_copy, "clips_override_path");
+		note(alternative_copy, "clips_override_path");
 		note(recordings_copy, "recording_alt_folder");
 		note(shared_copy, "clips_links_folder_path");
 		auto key_text = [&](const char *name) {
 			QString text = qs(plugin->hotkey_text(name));
 			return text.isEmpty() ? T("No key") : text;
 		};
-		second_key->setText(key_text("save_buffer_override_folder"));
+		alternative_key->setText(key_text("save_buffer_override_folder"));
 		recordings_key->setText(key_text("record_alternative_folder"));
 		brief_key->setText(key_text("save_buffer_half"));
 		percent_label->setText(QString("%1 %").arg(now.short_buffer_percent));
@@ -1102,7 +1102,7 @@ QWidget *SettingsWindow::page_folders()
 			QSignalBlocker block(percent);
 			percent->setValue(now.short_buffer_percent / 5);
 		}
-		for (auto [edit, value] : {std::pair{second_edit, &now.clips_override_path}, std::pair{recordings_edit, &now.recording_alt_folder}})
+		for (auto [edit, value] : {std::pair{alternative_edit, &now.clips_override_path}, std::pair{recordings_edit, &now.recording_alt_folder}})
 			if (!edit->hasFocus())
 				edit->setText(native(*value));
 		int seconds = plugin->replay_buffer_seconds();
@@ -1345,7 +1345,7 @@ QWidget *SettingsWindow::page_hotkeys()
 		const char *title;
 	};
 	const Item items[] = {{"save_buffer_half", G_CUT, "Save short clip"},
-			      {"save_buffer_override_folder", G_MOVE, "Save to the second folder"},
+			      {"save_buffer_override_folder", G_MOVE, "Save to the alternative folder"},
 			      {"open_last_video", G_PLAY, "Open last saved video"},
 			      {"record_alternative_folder", G_RECORD, "Start or stop recording into the recordings folder"},
 			      {"mark_moment", G_FLAG, "Mark moment"}};
@@ -1384,9 +1384,9 @@ QWidget *SettingsWindow::page_hotkeys()
 		});
 		return browse;
 	};
-	QPushButton *second_browse = folder_button(&Settings::clips_override_path);
+	QPushButton *alternative_browse = folder_button(&Settings::clips_override_path);
 	QPushButton *recordings_browse = folder_button(&Settings::recording_alt_folder);
-	QWidget *extras[] = {percent, second_browse, nullptr, recordings_browse, nullptr};
+	QWidget *extras[] = {percent, alternative_browse, nullptr, recordings_browse, nullptr};
 
 	int index = 0;
 	for (auto &item : items) {
@@ -1432,7 +1432,7 @@ QWidget *SettingsWindow::page_hotkeys()
 		rows[2].first.set_sub(T("Waits for a save that is still being written"));
 		rows[3].first.set_sub(!extra ? off : native(s.recording_alt_folder.empty() ? path_u8(plugin->base_path()) : s.recording_alt_folder));
 		rows[4].first.set_sub(T("The next clip that contains this moment shows it in Moment Player"));
-		for (QWidget *w : {(QWidget *)percent, (QWidget *)second_browse, (QWidget *)recordings_browse})
+		for (QWidget *w : {(QWidget *)percent, (QWidget *)alternative_browse, (QWidget *)recordings_browse})
 			w->setEnabled(extra);
 		{
 			QSignalBlocker block(percent);

@@ -170,11 +170,63 @@ bool looks_right(const FormatCtx *ctx)
 	return true;
 }
 
+constexpr Rational MICRO{1, 1000000};
+
+// Where the clip ends, in microseconds: the latest stream end; NOPTS = unknown. MKV and fragmented MP4 keep no stream
+// lengths: their packets are read once (no decoding), which leaves the reading position at the end (scanned = true).
+int64_t clip_end(const Av &av, FormatCtx *in, const std::atomic<bool> &cancel, bool &scanned)
+{
+	int64_t end = NOPTS;
+	for (unsigned i = 0; i < in->nb_streams; i++) {
+		const Stream *s = in->streams[i];
+		if (s->duration != NOPTS)
+			end = std::max(end, av.av_rescale_q((s->start_time != NOPTS ? s->start_time : 0) + s->duration, s->time_base, MICRO));
+	}
+	scanned = end == NOPTS;
+	Packet *packet = scanned ? av.av_packet_alloc() : nullptr;
+	if (packet) {
+		while (!cancel && av.av_read_frame(in, packet) >= 0) {
+			const int64_t ts = packet->pts != NOPTS ? packet->pts : packet->dts;
+			if (ts != NOPTS && packet->stream_index >= 0 && packet->stream_index < (int)in->nb_streams)
+				end = std::max(end, av.av_rescale_q(ts + std::max<int64_t>(packet->duration, 0),
+								     in->streams[packet->stream_index]->time_base, MICRO));
+			av.av_packet_unref(packet);
+		}
+		av.av_packet_free(&packet);
+	}
+	return end;
+}
+
 } // namespace
 
 bool av_trim_available()
 {
 	return libs() != nullptr;
+}
+
+std::optional<double> av_clip_seconds(const fs::path &path)
+{
+	const Av *lib = libs();
+	if (!lib)
+		return std::nullopt;
+	const Av &av = *lib;
+	static const std::atomic<bool> never{false};
+	FormatCtx *in = nullptr;
+	std::optional<double> seconds;
+	if (av.avformat_open_input(&in, path_u8(path).c_str(), nullptr, nullptr) >= 0 && av.avformat_find_stream_info(in, nullptr) >= 0 &&
+	    looks_right(in)) {
+		bool scanned = false;
+		const int64_t end = clip_end(av, in, never, scanned);
+		int64_t start = INT64_MAX;
+		for (unsigned i = 0; i < in->nb_streams; i++)
+			if (in->streams[i]->start_time != NOPTS)
+				start = std::min(start, av.av_rescale_q(in->streams[i]->start_time, in->streams[i]->time_base, MICRO));
+		if (end != NOPTS)
+			seconds = (double)(end - (start == INT64_MAX ? 0 : start)) / 1e6;
+	}
+	if (in)
+		av.avformat_close_input(&in);
+	return seconds;
 }
 
 AvTrim av_trim_last_seconds(const fs::path &in_path, const fs::path &out_path, double seconds, const std::atomic<bool> &cancel)
@@ -183,7 +235,6 @@ AvTrim av_trim_last_seconds(const fs::path &in_path, const fs::path &out_path, d
 	if (!lib)
 		return AvTrim::Unavailable;
 	const Av &av = *lib;
-	const Rational micro{1, 1000000};
 
 	FormatCtx *in = nullptr, *out = nullptr;
 	Packet *packet = nullptr;
@@ -207,23 +258,23 @@ AvTrim av_trim_last_seconds(const fs::path &in_path, const fs::path &out_path, d
 			break;
 		}
 
-		// Where the clip ends, in microseconds: the latest stream end.
-		int64_t end = NOPTS;
-		for (unsigned i = 0; i < in->nb_streams; i++) {
-			const Stream *s = in->streams[i];
-			if (s->duration != NOPTS)
-				end = std::max(end, av.av_rescale_q((s->start_time != NOPTS ? s->start_time : 0) + s->duration, s->time_base, micro));
+		bool scanned = false;
+		int64_t end = clip_end(av, in, cancel, scanned);
+		if (cancel) {
+			why = "OBS is closing";
+			break;
 		}
 		if (end == NOPTS) {
 			why = "the clip has no length";
 			break;
 		}
 		int64_t target = end - (int64_t)(seconds * 1e6);
-		if (target > 0) {
+		if (target > 0 || scanned) { // after the scan the reading position is at the end: always seek back
 			int video = av.av_find_best_stream(in, 0, -1, -1, nullptr, 0);
 			int seek_stream = video >= 0 ? video : 0;
 			const Stream *s = in->streams[seek_stream];
-			if ((code = av.av_seek_frame(in, seek_stream, av.av_rescale_q(target, micro, s->time_base), SEEK_BACKWARD)) < 0) {
+			if ((code = av.av_seek_frame(in, seek_stream, av.av_rescale_q(std::max<int64_t>(target, 0), MICRO, s->time_base),
+						     SEEK_BACKWARD)) < 0) {
 				fail("seek", code);
 				break;
 			}

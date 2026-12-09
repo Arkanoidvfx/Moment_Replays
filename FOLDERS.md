@@ -24,14 +24,14 @@ Tick **More folders** to see these. You can leave them all alone.
 
 | Folder | What it is for | Drive |
 | --- | --- | --- |
-| **Second clips folder** | Clips saved with the *Save buffer (override folder)* hotkey, without game subfolders. Empty: the clips folder. | Same as OBS recordings |
-| **Recordings folder** | Full recordings started with the *Start/stop recording (alternative folder)* hotkey. Empty: the clips folder. | Any |
+| **Alternative clips folder** | Clips saved with the *Save to the alternative folder* hotkey, without game subfolders. Empty: the clips folder. | Same as OBS recordings |
+| **Recordings folder** | Full recordings started with the *Start or stop recording into the recordings folder* hotkey. Empty: the clips folder. | Any |
 | **Shared folder** | Shows every clip from the clips folder a second time, all games together, without using more space. | Same as OBS recordings |
 | **"Other" list** | Apps whose clips go to one `Other` subfolder instead of their own. | |
 
 - The first two need **Extra hotkeys** to be on. Set the keys in OBS **Settings → Hotkeys**.
 - The shared folder needs **Also collect all clips in one folder** to be on. Clips saved to the
-  second clips folder do not appear there. To free the space of a clip, delete it in both places.
+  alternative clips folder do not appear there. To free the space of a clip, delete it in both places.
 - Closing **More folders** only hides these settings. They keep working.
 
 ## Check that it works

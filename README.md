@@ -4,7 +4,7 @@ Moment Replays saves and organizes OBS replay-buffer clips on Windows.
 
 ## Native plugin for Windows x64
 
-[Download Moment Replays 2.0.9](https://github.com/Arkanoidvfx/Moment_Replays/releases/download/v2.0.9/Moment-Replays-v2.0.9-windows-x64.zip) for OBS Studio 30 or later. The ZIP contains layouts for OBS 30–32 and for OBS 33 and later. Follow the included README, then open **Tools → Moment Replays** in OBS.
+[Download Moment Replays 2.0.10](https://github.com/Arkanoidvfx/Moment_Replays/releases/download/v2.0.10/Moment-Replays-v2.0.10-windows-x64.zip) for OBS Studio 30 or later. The ZIP contains layouts for OBS 30–32 and for OBS 33 and later. Follow the included README, then open **Tools → Moment Replays** in OBS.
 
 The native plugin cuts short clips with the FFmpeg libraries OBS already ships, so it needs no ffmpeg.exe (the Python script below still does).
 
@@ -14,7 +14,7 @@ To record one program, such as Discord, on an audio track of its own, add the so
 
 The native plugin checks for updates when OBS starts and every 6 hours while it runs. After an update downloads, restart OBS to load it. If you use the Python edition and want to switch, keep the script's settings and remove the script from **Tools → Scripts** when installing the plugin.
 
-[Native source and build instructions](native) · [2.0.9 release notes](https://github.com/Arkanoidvfx/Moment_Replays/releases/tag/v2.0.9)
+[Native source and build instructions](native) · [2.0.10 release notes](https://github.com/Arkanoidvfx/Moment_Replays/releases/tag/v2.0.10)
 
 ## Python script
 
@@ -38,7 +38,7 @@ short clips, hard links, and a settings UI in six languages.
 - **Sound notifications** on clip save success/failure and on recording start/stop, with a volume slider.
 - **Short clips** — a hotkey that keeps only the last *N%* of the replay buffer
   (trimmed losslessly with ffmpeg stream-copy).
-- **Second clips folder** — a hotkey that saves the next replay clip to a separate folder.
+- **Alternative clips folder** — a hotkey that saves the next replay clip to a separate folder.
 - **Alternative recording** — a hotkey that records a full OBS recording (not the replay buffer)
   straight into a separate folder of your choice, on any drive.
 - **Shared folder** — optionally shows each clip in one more folder without using more
@@ -82,9 +82,9 @@ notifications are applied automatically whenever a replay is saved.
 It also registers five extra actions, bindable under **Settings → Hotkeys**:
 
 - **Save short clip** — saves a replay trimmed to the last *N%* of the buffer.
-- **Save buffer (override folder)** — saves the next replay clip to the second clips folder.
+- **Save to the alternative folder** — saves the next replay clip to the alternative clips folder.
 - **Open last saved video** — opens the most recently saved clip or recording in your default player.
-- **Start/stop recording (alternative folder)** — records a full OBS recording into the
+- **Start or stop recording into the recordings folder** — records a full OBS recording into the
   configured *Recordings folder* instead of the OBS default path.
 - **Mark moment** — marks "this was cool" while you play; the next saved clip
   that contains the moment lists it in its clip info.
@@ -94,13 +94,13 @@ Defaults (applied only if the action was never bound): `Ctrl+F10` short clip,
 Alternative recording has no default — bind it yourself (e.g. `Alt+F9`, next to
 your normal record key). Change them freely in OBS hotkey settings.
 
-> *Save short clip*, *Save buffer (override folder)* and *Start/stop recording (alternative
-> folder)* only work while **Extra hotkeys** is on (Clip folders → More folders).
+> *Save short clip*, *Save to the alternative folder* and *Start or stop recording into the
+> recordings folder* only work while **Extra hotkeys** is on (Clip folders → More folders).
 
 ## Settings
 
 - **Clip folders** — where clips go (the OBS recording folder unless you choose another),
-  and under *More folders*: the second clips folder, recordings folder, short-clip length,
+  and under *More folders*: the alternative clips folder, recordings folder, short-clip length,
   shared folder and the `Other` list. See the [folder guide](FOLDERS.md).
 - **Clip naming** — naming mode and the file-name template (`strftime` tokens + `%NAME`).
 - **Moments** — *Auto-switch Game / Desktop scenes* (needs scenes `Game` and

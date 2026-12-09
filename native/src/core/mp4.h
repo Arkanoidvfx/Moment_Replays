@@ -19,6 +19,8 @@ struct Mp4Error : std::runtime_error {
 	Kind kind;
 };
 
+inline constexpr const char *MP4_FRAGMENTS = "the MP4 is in fragments"; // NotFinished: still being written, or a fragmented MP4
+
 std::optional<double> read_mp4_duration(const fs::path &path); // seconds from moov/mvhd; nullopt for anything else
 void check_finished_mp4(const fs::path &path);                  // throws Mp4Error
 void embed_clip_info(const fs::path &path, std::string_view info); // throws Mp4Error; the clip is left as it was on error

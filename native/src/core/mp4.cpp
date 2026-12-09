@@ -155,7 +155,9 @@ Box finished_moov(const File &file)
 		mdat |= box.kind == "mdat";
 		moof |= box.kind == "moof"; // OBS writes a recording as fragments and turns it into a plain MP4 at the end
 	}
-	if (boxes.empty() || boxes[0].kind != "ftyp" || moovs != 1 || !mdat || moof || moov->header != 8)
+	if (moof)
+		throw Mp4Error(Mp4Error::NotFinished, MP4_FRAGMENTS);
+	if (boxes.empty() || boxes[0].kind != "ftyp" || moovs != 1 || !mdat || moov->header != 8)
 		throw Mp4Error(Mp4Error::NotFinished, "not a finished plain MP4");
 	return *moov;
 }

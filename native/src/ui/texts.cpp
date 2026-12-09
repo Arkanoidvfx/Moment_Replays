@@ -81,7 +81,7 @@ const char *hotkey_title(const std::string &name)
 	if (name == "save_buffer_half")
 		return "Save short clip";
 	if (name == "save_buffer_override_folder")
-		return "Save to the second folder";
+		return "Save to the alternative folder";
 	if (name == "open_last_video")
 		return "Open last saved video";
 	if (name == "record_alternative_folder")
