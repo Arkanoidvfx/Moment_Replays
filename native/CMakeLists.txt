@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(moment-replays VERSION 2.0.8 LANGUAGES CXX)
+project(moment-replays VERSION 2.0.9 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,6 +21,11 @@ endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/audio_probe.cpp")
   add_executable(audio_probe tools/audio_probe.cpp) # core/appaudio without OBS: tools/audio_test.py
   target_link_libraries(audio_probe PRIVATE mr_core)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/trim_probe.cpp")
+  add_executable(trim_probe tools/trim_probe.cpp) # core/avtrim with a given OBS's FFmpeg
+  target_link_libraries(trim_probe PRIVATE mr_core)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/parity.cpp")

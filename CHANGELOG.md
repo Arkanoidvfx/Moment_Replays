@@ -2,6 +2,11 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.0.9 — Windows native plugin
+
+- The short clip no longer needs ffmpeg.exe: it is cut with the FFmpeg libraries OBS already ships (OBS 30 and later). ffmpeg.exe in PATH is only a fallback now. The clip starts at the keyframe at or before the cut, so it can be up to one keyframe interval longer than asked.
+- Hotkeys page: a slider for the short clip's share of the replay, Browse buttons for the second folder and the recordings folder, OBS's own recording key shown dimmed.
+
 ## v2.0.8 — Windows native plugin
 
 - Checks for updates every 6 hours while OBS runs, not only when OBS starts. OBS often stays in the tray for days; a fix found only at startup started working after two OBS restarts, now after one.

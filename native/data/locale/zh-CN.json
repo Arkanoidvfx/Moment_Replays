@@ -6,6 +6,7 @@
  "Save to the second folder": "保存到第二个文件夹",
  "Open last saved video": "打开最近保存的视频",
  "Start or stop recording into the recordings folder": "开始或停止录制（保存到录像文件夹）",
+ "Start or stop recording in OBS": "在 OBS 中开始或停止录制",
  "Mark moment": "标记时刻",
  "Clip saved": "片段已保存",
  "Clip failed": "片段保存失败",

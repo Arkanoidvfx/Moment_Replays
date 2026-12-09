@@ -771,7 +771,7 @@ QWidget *SettingsWindow::page_overview()
 		const Settings &s = plugin->settings();
 		bool paused = plugin->paused_by_script();
 		banner->setVisible(paused);
-		QString save_key = qs(plugin->obs_save_key_text());
+		QString save_key = qs(plugin->obs_key_text({"OBSBasic.SaveReplayBuffer", "ReplayBuffer.Save"}));
 		const_cast<Row &>(buffer).set_sub(save_key.isEmpty() ? T("No key is bound to Save Replay in OBS")
 								     : T("Save Replay in OBS is %1").arg(save_key));
 		buffer_state->setText(obs_frontend_replay_buffer_active()
@@ -940,13 +940,14 @@ QWidget *SettingsWindow::page_folders()
 	Row second = make_row(T("Second clips folder"), T("Empty: the clips folder"), 0, true);
 	QLabel *second_key = key_label({});
 	second.controls->addWidget(second_key);
-	folder_field(second, s.clips_override_path, {}, [](Settings &next, const std::string &path) { next.clips_override_path = path; });
+	QLineEdit *second_edit = folder_field(second, s.clips_override_path, {},
+					      [](Settings &next, const std::string &path) { next.clips_override_path = path; });
 
 	Row recordings = make_row(T("Recordings folder"), T("Full recordings, any drive. Empty: the clips folder"), 0, true);
 	QLabel *recordings_key = key_label({});
 	recordings.controls->addWidget(recordings_key);
-	folder_field(recordings, s.recording_alt_folder, {},
-		     [](Settings &next, const std::string &path) { next.recording_alt_folder = path; });
+	QLineEdit *recordings_edit = folder_field(recordings, s.recording_alt_folder, {},
+						  [](Settings &next, const std::string &path) { next.recording_alt_folder = path; });
 
 	Row brief = make_row(T("Short clip"), {}, 0, true);
 	QLabel *brief_key = key_label({});
@@ -1097,6 +1098,13 @@ QWidget *SettingsWindow::page_folders()
 		recordings_key->setText(key_text("record_alternative_folder"));
 		brief_key->setText(key_text("save_buffer_half"));
 		percent_label->setText(QString("%1 %").arg(now.short_buffer_percent));
+		{ // the Hotkeys page edits the same three settings
+			QSignalBlocker block(percent);
+			percent->setValue(now.short_buffer_percent / 5);
+		}
+		for (auto [edit, value] : {std::pair{second_edit, &now.clips_override_path}, std::pair{recordings_edit, &now.recording_alt_folder}})
+			if (!edit->hasFocus())
+				edit->setText(native(*value));
 		int seconds = plugin->replay_buffer_seconds();
 		brief_copy.set_sub(T("Keeps the last %1 s of your %2 s buffer").arg(seconds * now.short_buffer_percent / 100).arg(seconds));
 	});
@@ -1343,8 +1351,51 @@ QWidget *SettingsWindow::page_hotkeys()
 			      {"mark_moment", G_FLAG, "Mark moment"}};
 	auto *card = new Card();
 	std::vector<std::pair<Row, KeyButton *>> rows;
+
+	// OBS's own recording, beside the plugin's: its key can only be changed in OBS, so it is shown dimmed.
+	Row obs_record = make_row(T("Start or stop recording in OBS"), {}, G_RECORD);
+	auto *obs_record_key = new QPushButton(); // looks like the key buttons around it, but greyed out
+	obs_record_key->setObjectName("mrKeyButton");
+	obs_record_key->setMinimumWidth(150);
+	obs_record_key->setEnabled(false);
+	obs_record.controls->addWidget(obs_record_key);
+	obs_record.controls->addSpacing(38); // where the other rows have their remove button
+	for (QWidget *w : {obs_record.widget, (QWidget *)obs_record_key})
+		w->setToolTip(T("OBS's own key. Change it in OBS Settings, Hotkeys."));
+
+	auto *percent = new QSlider(Qt::Horizontal);
+	percent->setRange(1, 20); // 5 % steps, as on the Folders page
+	percent->setFixedWidth(140);
+	percent->setValue(plugin->settings().short_buffer_percent / 5);
+	connect(percent, &QSlider::valueChanged, this, [this](int value) {
+		commit([&](Settings &next) { next.short_buffer_percent = value * 5; });
+		refresh();
+	});
+	auto folder_button = [this](std::string Settings::*path) {
+		auto *browse = button(T("Browse"));
+		connect(browse, &QPushButton::clicked, this, [this, path] {
+			const Settings &now = plugin->settings();
+			QString chosen = QFileDialog::getExistingDirectory(this, {}, native((now.*path).empty() ? path_u8(plugin->base_path()) : now.*path));
+			if (chosen.isEmpty())
+				return;
+			std::string value = QDir::toNativeSeparators(chosen).toStdString();
+			commit([&](Settings &next) { next.*path = value; });
+			refresh();
+		});
+		return browse;
+	};
+	QPushButton *second_browse = folder_button(&Settings::clips_override_path);
+	QPushButton *recordings_browse = folder_button(&Settings::recording_alt_folder);
+	QWidget *extras[] = {percent, second_browse, nullptr, recordings_browse, nullptr};
+
+	int index = 0;
 	for (auto &item : items) {
+		if (index == 3)
+			card->add(obs_record.widget);
 		Row row = make_row(T(item.title), {}, item.icon);
+		if (extras[index])
+			row.controls->addWidget(extras[index]);
+		index++;
 		auto *key = new KeyButton(plugin, item.name);
 		auto *clear = new QPushButton();
 		clear->setIcon(glyph_icon(G_CLOSE, palette().color(QPalette::ButtonText), 12));
@@ -1381,9 +1432,18 @@ QWidget *SettingsWindow::page_hotkeys()
 		rows[2].first.set_sub(T("Waits for a save that is still being written"));
 		rows[3].first.set_sub(!extra ? off : native(s.recording_alt_folder.empty() ? path_u8(plugin->base_path()) : s.recording_alt_folder));
 		rows[4].first.set_sub(T("The next clip that contains this moment shows it in Moment Player"));
+		for (QWidget *w : {(QWidget *)percent, (QWidget *)second_browse, (QWidget *)recordings_browse})
+			w->setEnabled(extra);
+		{
+			QSignalBlocker block(percent);
+			percent->setValue(s.short_buffer_percent / 5);
+		}
+		obs_record.set_sub(native(plugin->obs_recording_path()));
+		QString record_key = qs(plugin->obs_key_text({"OBSBasic.StartRecording", "OBSBasic.StopRecording"}));
+		obs_record_key->setText(record_key.isEmpty() ? T("No key") : record_key);
 		for (auto &[row, key] : rows)
 			key->show_binding();
-		QString text = qs(plugin->obs_save_key_text());
+		QString text = qs(plugin->obs_key_text({"OBSBasic.SaveReplayBuffer", "ReplayBuffer.Save"}));
 		save_key->setText(text.isEmpty() ? T("No key") : text);
 	});
 	return page;

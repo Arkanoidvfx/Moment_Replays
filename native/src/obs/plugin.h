@@ -65,7 +65,7 @@ public:
 	std::vector<std::string> recent_apps() const; // exe paths seen in front, newest first
 	std::vector<std::string> scene_names() const;
 	std::vector<std::string> game_capture_names() const;
-	std::string obs_save_key_text() const;
+	std::string obs_key_text(std::initializer_list<const char *> names) const; // OBS's own hotkeys, read only
 
 	json hotkey_bindings(const std::string &name) const;
 	void set_hotkey_bindings(const std::string &name, const json &bindings);

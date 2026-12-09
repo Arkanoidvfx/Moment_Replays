@@ -6,6 +6,7 @@
  "Save to the second folder": "2つ目のフォルダーに保存",
  "Open last saved video": "最後に保存した動画を開く",
  "Start or stop recording into the recordings folder": "指定フォルダーへの録画を開始・停止",
+ "Start or stop recording in OBS": "OBS で録画を開始・停止",
  "Mark moment": "マーカーを追加",
  "Clip saved": "クリップの保存成功",
  "Clip failed": "クリップの保存失敗",

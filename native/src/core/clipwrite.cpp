@@ -1,4 +1,5 @@
 #include "clipwrite.h"
+#include "avtrim.h"
 #include "mp4.h"
 #include "naming.h"
 
@@ -81,27 +82,28 @@ bool trim_clip_to_last_seconds(const fs::path &clip, double seconds, const std::
 		return ensure_unique_filename(clip.parent_path() / (clip.stem().native() + tag + clip.extension().native()));
 	};
 	fs::path temp = beside(L".half_tmp"), backup = beside(L".full_tmp");
-	std::wstring command = std::format(L"ffmpeg -hide_banner -loglevel error -y -sseof -{:.3f} -i \"{}\" -map 0 -c copy "
-					   L"-avoid_negative_ts make_zero \"{}\"",
-					   seconds, clip.native(), temp.native());
-	logf("Trimming clip to the last {:.1f}s using ffmpeg stream copy...", seconds);
-
-	STARTUPINFOW startup{sizeof(startup)};
-	PROCESS_INFORMATION process{};
-	if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
-		log_line("Cannot trim clip: ffmpeg was not found in PATH. Keeping the full clip.");
-		return false;
-	}
-	DWORD code = 1;
-	while (WaitForSingleObject(process.hProcess, 100) == WAIT_TIMEOUT) {
-		if (cancel) { // OBS is closing: the full clip stays
-			TerminateProcess(process.hProcess, 1);
-			WaitForSingleObject(process.hProcess, 2000);
+	logf("Trimming clip to the last {:.1f}s (stream copy)...", seconds);
+	DWORD code = av_trim_last_seconds(clip, temp, seconds, cancel) == AvTrim::Done ? 0 : 1;
+	if (code != 0 && !cancel) { // OBS's own FFmpeg is missing or failed: an ffmpeg.exe in PATH, as before 2.0.9
+		std::wstring command = std::format(L"ffmpeg -hide_banner -loglevel error -y -sseof -{:.3f} -i \"{}\" -map 0 -c copy "
+						   L"-avoid_negative_ts make_zero \"{}\"",
+						   seconds, clip.native(), temp.native());
+		STARTUPINFOW startup{sizeof(startup)};
+		PROCESS_INFORMATION process{};
+		if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
+			log_line("Cannot trim clip: no FFmpeg in OBS and no ffmpeg in PATH. Keeping the full clip.");
+			return false;
 		}
+		while (WaitForSingleObject(process.hProcess, 100) == WAIT_TIMEOUT) {
+			if (cancel) { // OBS is closing: the full clip stays
+				TerminateProcess(process.hProcess, 1);
+				WaitForSingleObject(process.hProcess, 2000);
+			}
+		}
+		GetExitCodeProcess(process.hProcess, &code);
+		CloseHandle(process.hThread);
+		CloseHandle(process.hProcess);
 	}
-	GetExitCodeProcess(process.hProcess, &code);
-	CloseHandle(process.hThread);
-	CloseHandle(process.hProcess);
 
 	std::error_code ec;
 	if (code != 0 || !fs::exists(temp, ec) || fs::file_size(temp, ec) == 0) {

@@ -4,7 +4,9 @@ Moment Replays saves and organizes OBS replay-buffer clips on Windows.
 
 ## Native plugin for Windows x64
 
-[Download Moment Replays 2.0.8](https://github.com/Arkanoidvfx/Moment_Replays/releases/download/v2.0.8/Moment-Replays-v2.0.8-windows-x64.zip) for OBS Studio 30 or later. The ZIP contains layouts for OBS 30–32 and for OBS 33 and later. Follow the included README, then open **Tools → Moment Replays** in OBS.
+[Download Moment Replays 2.0.9](https://github.com/Arkanoidvfx/Moment_Replays/releases/download/v2.0.9/Moment-Replays-v2.0.9-windows-x64.zip) for OBS Studio 30 or later. The ZIP contains layouts for OBS 30–32 and for OBS 33 and later. Follow the included README, then open **Tools → Moment Replays** in OBS.
+
+The native plugin cuts short clips with the FFmpeg libraries OBS already ships, so it needs no ffmpeg.exe (the Python script below still does).
 
 Under **Moments**, enable **Auto-switch Game and Desktop scenes** to let your selected Game Capture follow the active game in a window or fullscreen. Moment Replays switches to the game scene once capture starts and returns to the desktop scene when you switch away.
 
@@ -12,7 +14,7 @@ To record one program, such as Discord, on an audio track of its own, add the so
 
 The native plugin checks for updates when OBS starts and every 6 hours while it runs. After an update downloads, restart OBS to load it. If you use the Python edition and want to switch, keep the script's settings and remove the script from **Tools → Scripts** when installing the plugin.
 
-[Native source and build instructions](native) · [2.0.8 release notes](https://github.com/Arkanoidvfx/Moment_Replays/releases/tag/v2.0.8)
+[Native source and build instructions](native) · [2.0.9 release notes](https://github.com/Arkanoidvfx/Moment_Replays/releases/tag/v2.0.9)
 
 ## Python script
 

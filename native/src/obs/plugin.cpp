@@ -4,6 +4,7 @@
 #include "core/mp4.h"
 #include "core/sound.h"
 
+#include <algorithm>
 #include <QAction>
 #include <QCoreApplication>
 #include <QMainWindow>
@@ -167,7 +168,7 @@ Plugin::Plugin()
 	CoTaskMemFree(videos);
 	environment.obs_exe = own_exe_path();
 	own_settings_path = fs::absolute(u8path(take(obs_module_config_path(SETTINGS_FILE_NAME)))).lexically_normal();
-	has_ffmpeg = find_in_path(L"ffmpeg.exe");
+	has_ffmpeg = av_trim_available() || find_in_path(L"ffmpeg.exe"); // OBS ships FFmpeg: 2.0.9 cuts with it
 	remove_update_leftovers(bin_dir);
 	remove_legacy_copy(bin_dir);
 
@@ -677,15 +678,17 @@ std::string Plugin::hotkey_text(const std::string &name) const
 	return text;
 }
 
-std::string Plugin::obs_save_key_text() const
+std::string Plugin::obs_key_text(std::initializer_list<const char *> names) const
 {
 	struct Search {
+		std::initializer_list<const char *> names;
 		std::string text;
-	} search;
+	} search{names, {}};
 	obs_enum_hotkey_bindings(
 		[](void *data, size_t, obs_hotkey_binding_t *binding) {
+			auto *s = (Search *)data;
 			const char *name = obs_hotkey_get_name(obs_hotkey_binding_get_hotkey(binding));
-			if (!name || (strcmp(name, "OBSBasic.SaveReplayBuffer") && strcmp(name, "ReplayBuffer.Save")))
+			if (!name || std::none_of(s->names.begin(), s->names.end(), [name](const char *n) { return !strcmp(name, n); }))
 				return true;
 			obs_key_combination_t combo = obs_hotkey_binding_get_key_combination(binding);
 			json item = {{"key", obs_key_to_name(combo.key)},
@@ -693,8 +696,9 @@ std::string Plugin::obs_save_key_text() const
 				     {"alt", (combo.modifiers & INTERACT_ALT_KEY) != 0},
 				     {"shift", (combo.modifiers & INTERACT_SHIFT_KEY) != 0},
 				     {"command", (combo.modifiers & INTERACT_COMMAND_KEY) != 0}};
-			auto *s = (Search *)data;
-			s->text += (s->text.empty() ? "" : ", ") + binding_text(item);
+			std::string text = binding_text(item);
+			if ((", " + s->text + ", ").find(", " + text + ", ") == std::string::npos) // a start/stop pair often shares one key
+				s->text += (s->text.empty() ? "" : ", ") + text;
 			return true;
 		},
 		&search);
