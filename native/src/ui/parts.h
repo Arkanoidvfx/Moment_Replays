@@ -103,9 +103,11 @@ public:
 	QSize minimumSizeHint() const override; // the widest word or key
 	bool hasHeightForWidth() const override { return true; }
 	int heightForWidth(int width) const override; // wraps between words when the line is too long
+	bool fits() const; // every line shown and no key or word past the right edge (the window's self-test)
 
 protected:
 	void paintEvent(QPaintEvent *) override;
+	void resizeEvent(QResizeEvent *) override; // a wrapped line grows the widget: nested layouts keep the one-line height
 
 private:
 	struct Piece {

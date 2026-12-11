@@ -450,6 +450,9 @@ QStringList SettingsWindow::misfits()
 			if (label->sizeHint().width() > label->width() + 2)
 				found << QString("page %1 \"%2\"").arg(i + 1).arg(plain(label->text()));
 		}
+		for (QWidget *w : pages->widget(i)->findChildren<QWidget *>()) // no Q_OBJECT: findChildren<InlineKeys *> takes any widget
+			if (auto *line = dynamic_cast<InlineKeys *>(w); line && line->isVisible() && !line->fits())
+				found << QString("page %1 key line cut off (%2x%3 px)").arg(i + 1).arg(line->width()).arg(line->height());
 	}
 	found.removeDuplicates();
 	return found;

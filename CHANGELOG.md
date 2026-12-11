@@ -2,6 +2,10 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.1.1 — Windows native plugin
+
+- Overview: in longer languages the line with your save keys no longer gets cut off; a key combination stays together on one line.
+
 ## v2.1.0 — Windows native plugin
 
 - New settings window with six pages: Overview, Saving, Naming, Auto scene, Sounds and General. Every change applies at once.

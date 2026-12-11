@@ -563,6 +563,9 @@ int InlineKeys::place(double width, std::vector<QPointF> *at) const
 		// never start a line with punctuation, nor split the keys of one combination
 		bool glued = (!piece.cap && QString(",.;:!?)").contains(piece.text.left(1))) || (piece.cap && i > 0 && pieces[i - 1].cap);
 		double trimmed = piece.cap ? piece.width - 4 : QFontMetricsF(text_font(13)).horizontalAdvance(piece.text.trimmed());
+		if (piece.cap && !glued) // the first key of a combination goes down with the keys after it
+			for (size_t j = i + 1; j < pieces.size() && pieces[j].cap; j++)
+				trimmed += pieces[j].width;
 		if (x > 0 && !glued && x + trimmed > width + 0.5) {
 			x = 0;
 			line++;
@@ -593,6 +596,28 @@ QSize InlineKeys::minimumSizeHint() const
 int InlineKeys::heightForWidth(int width) const
 {
 	return place(width, nullptr) * KEY_LINE - 2;
+}
+
+bool InlineKeys::fits() const
+{
+	std::vector<QPointF> at;
+	if (height() < place(width(), &at) * KEY_LINE - 2)
+		return false;
+	for (size_t i = 0; i < pieces.size(); i++) {
+		const Piece &piece = pieces[i];
+		double used = piece.cap ? piece.width - 4 : QFontMetricsF(text_font(13)).horizontalAdvance(piece.text.trimmed());
+		if (at[i].x() + used > width() + 0.5)
+			return false;
+	}
+	return true;
+}
+
+void InlineKeys::resizeEvent(QResizeEvent *event)
+{
+	QWidget::resizeEvent(event);
+	int needed = heightForWidth(width());
+	if (minimumHeight() != needed)
+		setMinimumHeight(needed);
 }
 
 void InlineKeys::paintEvent(QPaintEvent *)
