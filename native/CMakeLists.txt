@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(moment-replays VERSION 2.0.10 LANGUAGES CXX)
+project(moment-replays VERSION 2.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,6 +48,11 @@ if(MR_BUILD_PLUGIN)
     PREFIX "/moment-replays/locale"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/data/locale"
     FILES ${LOCALE_FILES})
+  # Pictures added after 2.0.10 live in the DLL: an update brings only the DLL and the manifest (SHA256.json).
+  qt_add_resources(moment-replays "moment_replays_pictures"
+    PREFIX "/moment-replays"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/res"
+    FILES res/Moment_Player_Logo.png res/Moment_Player_Logo@2x.png res/Moment_Timeline_Marks.png)
   target_include_directories(moment-replays PRIVATE src ${OBS_SRC}/libobs ${OBS_SRC}/UI/obs-frontend-api)
   target_link_directories(moment-replays PRIVATE ${DEPS}/implib)
   target_link_libraries(moment-replays PRIVATE mr_core obs obs-frontend-api Qt6::Core Qt6::Gui Qt6::Widgets)

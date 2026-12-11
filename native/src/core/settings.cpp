@@ -130,6 +130,15 @@ Settings Settings::from_json(const json &payload, const SettingsEnv &env)
 	load_list("aliases_list", s.aliases_list, normalize_aliases);
 	load_list("app_other_names", s.app_other_names, normalize_other_names);
 	load_list("app_name_replacements", s.app_name_replacements, normalize_replacements);
+	load_list("auto_scene_games", s.auto_scene_games, normalize_other_names);
+	load_list("auto_scene_game_scenes", s.auto_scene_game_scenes, [](const std::vector<std::string> &list) {
+		std::vector<std::string> kept;
+		for (auto &item : list)
+			if (item.find('>') != std::string::npos)
+				kept.push_back(trim(item));
+		return kept;
+	});
+	s.auto_scene_back_ms = std::clamp(s.auto_scene_back_ms, 0, 30000);
 
 	if (auto it = payload.find("hotkeys"); it != payload.end() && it->is_object()) {
 		for (const char *name : HOTKEY_NAMES) {
@@ -159,8 +168,20 @@ json Settings::to_json() const
 	out["aliases_list"] = aliases_list;
 	out["app_other_names"] = app_other_names;
 	out["app_name_replacements"] = app_name_replacements;
+	out["auto_scene_games"] = auto_scene_games;
+	out["auto_scene_game_scenes"] = auto_scene_game_scenes;
 	out["hotkeys"] = hotkeys;
 	return out;
+}
+
+bool migrate_extra_hotkeys(Settings &settings)
+{
+	if (settings.show_override_folder_settings)
+		return false;
+	for (const char *name : {"save_buffer_half", "save_buffer_override_folder", "record_alternative_folder"})
+		settings.hotkeys[name] = json::array();
+	settings.show_override_folder_settings = true;
+	return true;
 }
 
 Settings load_settings(const std::vector<fs::path> &candidates, const SettingsEnv &env, fs::path *loaded_from)

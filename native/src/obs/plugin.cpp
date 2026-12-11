@@ -173,6 +173,7 @@ Plugin::Plugin()
 	remove_legacy_copy(bin_dir);
 
 	load_settings_first_time();
+	load_history();
 	register_hotkeys();
 	apply_settings();
 
@@ -229,6 +230,14 @@ Plugin::Plugin()
 	device_watch.start(3000);
 	// OBS often runs in the tray for days: a release found only at startup would wait for two restarts.
 	connect(&update_timer, &QTimer::timeout, this, [this] { check_updates(false); });
+	buffer_restart.setSingleShot(true);
+	connect(&buffer_restart, &QTimer::timeout, this, [this] {
+		if (!obs_frontend_replay_buffer_active())
+			return;
+		logf("Restarting the replay buffer for the new settings.");
+		restart_buffer_pending = true;
+		obs_frontend_replay_buffer_stop();
+	});
 
 	logf("Loaded, version {}. Settings: {}", VERSION, path_u8(own_settings_path));
 	logf("Plugin folder: {} ({})", path_u8(bin_dir), location_kind());
@@ -260,6 +269,8 @@ void Plugin::shutdown()
 		window->close();
 	store_hotkeys();
 	auto_scene_detach(CaptureRestore::SettingsOnly);
+	apply_confirm_on_exit(); // closing: the user's own value back
+	release_grabs();
 	restore_recording_path();
 	if (recorder)
 		recorder->stop();
@@ -277,11 +288,61 @@ void Plugin::frontend_event(enum obs_frontend_event event, void *data)
 	((Plugin *)data)->on_event(event);
 }
 
+// OBS's "Show confirmation on exit": the user config in OBS 31+, the global config before.
+static config_t *confirm_config()
+{
+	using get_t = config_t *(*)();
+	static const get_t user = (get_t)GetProcAddress(GetModuleHandleW(L"obs-frontend-api.dll"), "obs_frontend_get_user_config");
+	return user ? user() : obs_frontend_get_global_config();
+}
+
+// While only the replay buffer runs, OBS's exit question is off in memory, so closing OBS or shutting Windows down
+// is not held up by it. A stream, recording or virtual camera brings the user's own value back, and so does leaving.
+void Plugin::apply_confirm_on_exit()
+{
+	config_t *config = confirm_config();
+	if (!config)
+		return;
+	bool others = obs_frontend_streaming_active() || obs_frontend_recording_active() || obs_frontend_virtualcam_active();
+	bool quiet = !closing && !leaving && current.close_without_asking && obs_frontend_replay_buffer_active() && !others;
+	if (quiet && !users_confirm) {
+		users_confirm = config_get_bool(config, "General", "ConfirmOnExit");
+		config_set_bool(config, "General", "ConfirmOnExit", false);
+	} else if (!quiet && users_confirm) {
+		config_set_bool(config, "General", "ConfirmOnExit", *users_confirm);
+		users_confirm.reset();
+		// OBS saves this file while it closes, before the plugin hears of it: write the user's own value back.
+		if (leaving || closing)
+			config_save_safe(config, "tmp", nullptr);
+	}
+}
+
 void Plugin::on_event(enum obs_frontend_event event)
 {
 	switch (event) {
+	case OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN: // OBS has asked (or not) and is closing: its own value back before it saves
+		leaving = true;
+		apply_confirm_on_exit();
+		break;
+	case OBS_FRONTEND_EVENT_STREAMING_STARTED:
+	case OBS_FRONTEND_EVENT_STREAMING_STOPPED:
+	case OBS_FRONTEND_EVENT_RECORDING_STARTED:
+	case OBS_FRONTEND_EVENT_RECORDING_STOPPED:
+	case OBS_FRONTEND_EVENT_REPLAY_BUFFER_STARTED:
+	case OBS_FRONTEND_EVENT_REPLAY_BUFFER_STOPPED:
+	case OBS_FRONTEND_EVENT_VIRTUALCAM_STARTED:
+	case OBS_FRONTEND_EVENT_VIRTUALCAM_STOPPED:
+	case OBS_FRONTEND_EVENT_FINISHED_LOADING:
+		QTimer::singleShot(0, this, [this] { apply_confirm_on_exit(); });
+		break;
+	default:
+		break;
+	}
+	switch (event) {
 	case OBS_FRONTEND_EVENT_EXIT:
 		auto_blocked = true;
+		leaving = true;
+		apply_confirm_on_exit();
 		shutdown();
 		return;
 	case OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGING:
@@ -296,6 +357,7 @@ void Plugin::on_event(enum obs_frontend_event event)
 		auto_blocked = false;
 		if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING) {
 			obs_started = true;
+			note_scene(current_scene_name()); // the last hour starts with the scene OBS opened on
 			skip_crash_prompt();
 			recording_active = obs_frontend_recording_active();
 			if (obs_frontend_replay_buffer_active() && !buffer_active)
@@ -317,6 +379,7 @@ void Plugin::on_event(enum obs_frontend_event event)
 		}
 		return;
 	case OBS_FRONTEND_EVENT_SCENE_CHANGED:
+		note_scene(current_scene_name());
 		if (!timeline.empty()) { // the moment the scene changes, not up to 1 s later
 			auto last_entry = timeline.back();
 			record_timeline_sample(timeline, now_wall(), last_entry.app, last_entry.exe, current_scene_name());
@@ -447,8 +510,14 @@ void Plugin::load_settings_first_time()
 
 	fs::path from;
 	current = load_settings(candidates, environment, &from);
-	if (from.empty() || from == own_settings_path)
+	bool migrated = migrate_extra_hotkeys(current);
+	if (migrated)
+		log_line("Extra hotkeys was off: its three keys are cleared, as the new window has no such switch.");
+	if (from.empty() || from == own_settings_path) {
+		if (migrated)
+			save();
 		return;
+	}
 
 	// Taken over from the script: its bundled sounds become ours, so its folder can go. Custom sounds stay.
 	import_source = path_u8(from);
@@ -495,6 +564,7 @@ void Plugin::apply_settings()
 	if (!current.auto_scene_enabled)
 		auto_scene_detach();
 	skip_crash_prompt(); // just turned on: from now on
+	apply_confirm_on_exit();
 	sync_keys();
 	emit state_changed();
 }
@@ -705,6 +775,188 @@ std::string Plugin::obs_key_text(std::initializer_list<const char *> names) cons
 	return search.text;
 }
 
+void Plugin::save_profile_config()
+{
+	if (config_t *config = obs_frontend_get_profile_config())
+		if (config_save_safe(config, "tmp", nullptr) != CONFIG_SUCCESS)
+			logf("OBS's profile settings could not be saved.");
+}
+
+namespace {
+struct FoundHotkey {
+	obs_hotkey_id id;
+	obs_hotkey_registerer_type type;
+	std::string name, description;
+};
+
+std::vector<FoundHotkey> all_hotkeys()
+{
+	std::vector<FoundHotkey> found;
+	obs_enum_hotkeys(
+		[](void *data, obs_hotkey_id id, obs_hotkey_t *key) {
+			const char *name = obs_hotkey_get_name(key);
+			const char *description = obs_hotkey_get_description(key);
+			static_cast<std::vector<FoundHotkey> *>(data)->push_back(
+				{id, obs_hotkey_get_registerer_type(key), name ? name : "", description ? description : ""});
+			return true;
+		},
+		&found);
+	return found;
+}
+
+bool same_combination(const json &a, const json &b)
+{
+	for (const char *flag : {"control", "alt", "shift", "command"})
+		if (a.value(flag, false) != b.value(flag, false))
+			return false;
+	return a.value("key", "") == b.value("key", "");
+}
+
+bool named(std::initializer_list<const char *> names, const std::string &name)
+{
+	return std::any_of(names.begin(), names.end(), [&](const char *n) { return name == n; });
+}
+} // namespace
+
+// OBS keeps its own hotkeys in the profile's [Hotkeys]: a frontend hotkey under its name as {"bindings": [...]}, the
+// replay buffer's under "ReplayBuffer" as the output's saved hotkeys. OBS writes them only from its Settings
+// window, so a change made here is written the same way.
+static void store_obs_hotkey(const FoundHotkey &key)
+{
+	config_t *config = obs_frontend_get_profile_config();
+	if (!config)
+		return;
+	if (key.type == OBS_HOTKEY_REGISTERER_FRONTEND) {
+		obs_data_array_t *array = obs_hotkey_save(key.id);
+		obs_data_t *data = obs_data_create();
+		obs_data_set_array(data, "bindings", array);
+		config_set_string(config, "Hotkeys", key.name.c_str(), obs_data_get_json(data));
+		obs_data_release(data);
+		obs_data_array_release(array);
+	} else if (key.type == OBS_HOTKEY_REGISTERER_OUTPUT) {
+		obs_output_t *buffer = obs_frontend_get_replay_buffer_output();
+		if (buffer) {
+			obs_data_t *data = obs_hotkeys_save_output(buffer);
+			config_set_string(config, "Hotkeys", "ReplayBuffer", obs_data_get_json(data));
+			obs_data_release(data);
+			obs_output_release(buffer);
+		}
+	}
+}
+
+void Plugin::set_obs_hotkey(std::initializer_list<const char *> names, const json &bindings)
+{
+	bool any = false;
+	for (auto &key : all_hotkeys()) {
+		if (!named(names, key.name))
+			continue;
+		obs_data_array_t *array = bindings_to_obs(bindings);
+		obs_hotkey_load(key.id, array);
+		obs_data_array_release(array);
+		store_obs_hotkey(key);
+		any = true;
+	}
+	if (any) {
+		save_profile_config();
+		logf("OBS hotkey {} set to {}", *names.begin(), bindings.empty() ? std::string("nothing") : binding_text(bindings[0]));
+	}
+	emit state_changed();
+}
+
+std::string Plugin::hotkey_holder(const json &binding, std::initializer_list<const char *> except) const
+{
+	struct Search {
+		const json &binding;
+		std::initializer_list<const char *> except;
+		std::string holder;
+	} search{binding, except, {}};
+	obs_enum_hotkey_bindings(
+		[](void *data, size_t, obs_hotkey_binding_t *item) {
+			auto *s = (Search *)data;
+			obs_hotkey_t *key = obs_hotkey_binding_get_hotkey(item);
+			const char *name = obs_hotkey_get_name(key);
+			if (name && named(s->except, name))
+				return true;
+			obs_key_combination_t combo = obs_hotkey_binding_get_key_combination(item);
+			json theirs = {{"key", obs_key_to_name(combo.key)},
+				       {"control", (combo.modifiers & INTERACT_CONTROL_KEY) != 0},
+				       {"alt", (combo.modifiers & INTERACT_ALT_KEY) != 0},
+				       {"shift", (combo.modifiers & INTERACT_SHIFT_KEY) != 0},
+				       {"command", (combo.modifiers & INTERACT_COMMAND_KEY) != 0}};
+			if (!same_combination(s->binding, theirs))
+				return true;
+			const char *description = obs_hotkey_get_description(key);
+			s->holder = description && *description ? description : name ? name : "?";
+			return false;
+		},
+		&search);
+	return search.holder;
+}
+
+void Plugin::take_hotkey(const json &binding, std::initializer_list<const char *> except)
+{
+	for (auto &key : all_hotkeys()) {
+		if (named(except, key.name))
+			continue;
+		obs_data_array_t *saved = obs_hotkey_save(key.id);
+		json bindings = bindings_from_obs(saved);
+		obs_data_array_release(saved);
+		json kept = json::array();
+		for (auto &item : bindings)
+			if (!same_combination(item, binding))
+				kept.push_back(item);
+		if (kept.size() == bindings.size())
+			continue;
+		if (std::any_of(hotkey_ids.begin(), hotkey_ids.end(), [&](auto &ours) { return ours.second == key.id; })) {
+			for (auto &[ours, id] : hotkey_ids)
+				if (id == key.id)
+					set_hotkey_bindings(ours, kept);
+			continue;
+		}
+		obs_data_array_t *array = bindings_to_obs(kept);
+		obs_hotkey_load(key.id, array);
+		obs_data_array_release(array);
+		store_obs_hotkey(key); // a source's hotkeys are saved with the scene collection by OBS itself
+		logf("Key {} taken from {}", binding_text(binding), key.name);
+	}
+	save_profile_config();
+}
+
+void Plugin::set_replay_buffer_seconds(int seconds)
+{
+	config_t *config = obs_frontend_get_profile_config();
+	seconds = std::clamp(seconds, 5, 21600);
+	if (!config || seconds == replay_buffer_seconds())
+		return;
+	bool simple = simple_output();
+	const char *section = simple ? "SimpleOutput" : "AdvOut";
+	long long before = cfg_int(section, "RecRBTime");
+	config_set_int(config, section, "RecRBTime", seconds);
+	if (!simple) { // Advanced output also caps the buffer by size: keep the same room per second
+		long long size = cfg_int("AdvOut", "RecRBSize");
+		if (size > 0 && before > 0)
+			config_set_int(config, "AdvOut", "RecRBSize", std::max<long long>(size * seconds / before, 64));
+	}
+	save_profile_config();
+	logf("Replay buffer length set to {} s", seconds);
+	if (obs_frontend_replay_buffer_active())
+		buffer_restart.start(1000); // after the last change, not after each step
+	emit state_changed();
+}
+
+void Plugin::set_obs_recording_path(const std::string &path)
+{
+	config_t *config = obs_frontend_get_profile_config();
+	if (!config || path.empty() || path == obs_recording_path())
+		return;
+	config_set_string(config, simple_output() ? "SimpleOutput" : "AdvOut", simple_output() ? "FilePath" : "RecFilePath", path.c_str());
+	save_profile_config();
+	logf("OBS recording folder set to {}", path);
+	if (obs_frontend_replay_buffer_active())
+		buffer_restart.start(1000);
+	emit state_changed();
+}
+
 // ---- replay buffer ----
 
 int Plugin::replay_buffer_seconds() const
@@ -764,6 +1016,10 @@ void Plugin::on_buffer_started(bool known_start)
 
 void Plugin::on_buffer_stopped()
 {
+	if (restart_buffer_pending) {
+		restart_buffer_pending = false;
+		QTimer::singleShot(0, this, [] { obs_frontend_replay_buffer_start(); });
+	}
 	buffer_active = false;
 	buffer_started_at.reset();
 	exe_history.clear();
@@ -994,8 +1250,14 @@ void Plugin::on_buffer_saved()
 	last.saved_at = event_at;
 	last.duration = full_duration;
 	last.info = full ? "..." : "";
-	last.marks = (int)std::count_if(markers.begin(), markers.end(),
-					[&](double m) { return end.time - full_duration <= m && m <= end.time; });
+	last.short_clip = half;
+	for (double m : markers)
+		if (end.time - full_duration <= m && m <= end.time)
+			last.mark_times.push_back(m - (end.time - full_duration));
+	last.marks = (int)last.mark_times.size();
+	std::error_code size_error;
+	last.bytes = fs::file_size(path, size_error);
+	remember_clip(last);
 
 	if (half) {
 		double seconds = max_time * std::clamp(current.short_buffer_percent, 5, 100) / 100.0;
@@ -1064,6 +1326,9 @@ void Plugin::on_recording_stopped()
 		last.saved_at = now_wall();
 		last.duration = clip_end - *started;
 		last.info = inputs ? "..." : "";
+		std::error_code size_error;
+		last.bytes = fs::file_size(u8path(file), size_error);
+		remember_clip(last);
 		write_info_async(u8path(file), inputs);
 	}
 	recording_active = false;
@@ -1187,10 +1452,19 @@ void Plugin::info_written(const fs::path &clip, const std::string &where)
 		if (auto info = read_clip_info(clip)) {
 			json payload = json::parse(*info, nullptr, false);
 			last.keys = payload.is_object() && payload.contains("inputs");
-			if (payload.is_object() && payload.contains("annotations"))
-				last.marks = (int)payload["annotations"].size();
+			if (payload.is_object() && payload["annotations"].is_array()) {
+				last.mark_times.clear();
+				for (auto &mark : payload["annotations"])
+					if (mark.is_object() && mark.value("t", -1.0) >= 0)
+						last.mark_times.push_back(mark.value("t", 0.0));
+				last.marks = (int)last.mark_times.size();
+			}
 		}
 	}
+	std::error_code size_error;
+	if (uint64_t bytes = fs::file_size(clip, size_error); !size_error)
+		last.bytes = bytes;
+	update_remembered(last);
 	emit state_changed();
 }
 
@@ -1311,6 +1585,7 @@ void Plugin::check_updates(bool by_user)
 			this,
 			[this, result] {
 				update = result;
+				update.checked_at = now_wall();
 				if (result.state == UpdateResult::Installed)
 					update_timer.stop(); // the new version waits for the next OBS start; nothing more to fetch
 				update_done = true;

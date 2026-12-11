@@ -473,6 +473,17 @@ bool Plugin::follow_foreground_game(const std::string &exe_path)
 		geometry = window_geometry(hwnd);
 	if (geometry) {
 		game = is_capture_game_window(*geometry, exe_path, rules);
+		// The owner's choices win: a game set to keep Desktop, a game auto scene missed (Never switch for is
+		// app_other_names, which is_capture_game_window already leaves out).
+		const std::string stem = casefold(exe_stem(exe)), app = casefold(rules.app_clip_name(exe_path));
+		const bool keep_desktop = game_scene_for(exe_path, "") == current.auto_scene_desktop;
+		bool added = std::any_of(current.auto_scene_games.begin(), current.auto_scene_games.end(),
+					 [&](const std::string &name) { return casefold(name) == stem || casefold(name) == app; });
+		if (keep_desktop)
+			game = false;
+		else if (!game && added && !is_never_recorded_app(stem) && !rules.other_names.contains(stem) &&
+		    !is_shell_window_class(geometry->window_class))
+			game = true;
 		// An explicit window selected by the user also identifies nonstandard game engines.
 		if (!game && follow.original.mode == "window" && follow.original.window) {
 			const auto stem = casefold(exe_stem(exe));
@@ -679,7 +690,11 @@ void Plugin::auto_scene_switching(const std::string &exe_path, const std::string
 
 	auto &hooked = machine->hooked_exe;
 	std::string process = hooked && *hooked != HOOKED_EXE_UNKNOWN ? *hooked : fg_exe;
-	if (scene == game && hooked && black_guard.should_fall_back(now)) {
+	machine->debounce_s = current.auto_scene_back_ms / 1000.0;
+	// A game may have a scene of its own; the main Game scene and those count as "on the game".
+	const std::string target = game_scene_for(process, game);
+	const bool on_game = scene == game || scene == target || scene_is_game_scene(scene);
+	if (on_game && hooked && current.auto_scene_black_fix && black_guard.should_fall_back(now)) {
 		if (black_guard.fall_back(now, process))
 			rehook_phase = "pending";
 		logf("Auto scene: '{}' shows only black frames for {}; showing '{}' and keeping it off '{}' for {:.0f}s.", source_name,
@@ -687,8 +702,31 @@ void Plugin::auto_scene_switching(const std::string &exe_path, const std::string
 		switch_scene(desktop);
 		return;
 	}
-	if (auto target = machine->decide(now, scene, fg_exe, fg_is_game, game, desktop, black_guard.can_show_game(now, process)))
-		switch_scene(*target);
+	const bool allowed = !current.auto_scene_black_fix || black_guard.can_show_game(now, process);
+	if (auto decision = machine->decide(now, on_game ? target : scene, fg_exe, fg_is_game, target, desktop, allowed)) {
+		if (*decision == target) {
+			switched_for = process;
+			if (hooked && *hooked != HOOKED_EXE_UNKNOWN)
+				remember_game(exe_path);
+		}
+		switch_scene(*decision);
+	} else if (on_game && scene != target && hooked && !machine->lost_since) {
+		switch_scene(target); // another game came to the front: its own scene
+	}
+}
+
+std::string Plugin::game_scene_for(const std::string &exe, const std::string &fallback) const
+{
+	const std::string stem = casefold(exe_stem(exe));
+	for (auto &rule : current.auto_scene_game_scenes) {
+		size_t at = rule.find('>');
+		if (at == std::string::npos || casefold(trim(rule.substr(0, at))) != stem)
+			continue;
+		std::string scene = trim(rule.substr(at + 1));
+		OBSSourceAutoRelease source = live_source(scene);
+		return source ? scene : fallback;
+	}
+	return fallback;
 }
 
 // ---- keys ----

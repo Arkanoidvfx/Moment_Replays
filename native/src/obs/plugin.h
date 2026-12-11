@@ -7,6 +7,7 @@
 #include "core/settings.h"
 #include "core/update.h"
 
+#include <QImage>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -34,7 +35,27 @@ struct LastClip {
 	bool keys = false;
 	std::string info; // "mp4", "json", "" (none), "..." (being written)
 	bool failed = false;
+	bool short_clip = false;
+	std::vector<double> mark_times; // seconds from the clip's start
+	std::string preview;            // a small JPEG of the moment it was saved, or ""
+	uint64_t bytes = 0;
 };
+
+struct SeenGame {
+	std::string exe; // full path
+	double seen = 0; // wall time auto scene last switched for it
+};
+struct SceneMoment {
+	double at = 0; // wall time
+	int kind = 0;  // 0 Desktop, 1 a game scene, 2 another scene
+};
+struct OpenWindow {
+	std::string exe, title;
+};
+struct CaptureSource {
+	std::string name, kind; // kind: OBS's source id, "game_capture", "monitor_capture", "window_capture"
+};
+struct FrameGrab;
 
 class Plugin : public QObject {
 	Q_OBJECT
@@ -62,10 +83,27 @@ public:
 	bool keys_recording_now() const { return recorder && recorder->game_now(); }
 	bool ffmpeg_found() const { return has_ffmpeg; }
 	const LastClip &last_clip() const { return last; }
+	std::vector<LastClip> recent_clips(size_t count) const; // newest first, files that still exist
+	const std::vector<SeenGame> &games_seen() const { return seen_games; } // newest first
+	void forget_game(const std::string &exe_path);
+	void remember_game(const std::string &exe_path, bool played = true); // played: auto scene switched for it
+	std::vector<CaptureSource> capture_sources(const std::string &scene) const; // captures in a scene, nested too
+	std::vector<std::string> scenes_with_capture() const; // scenes that show the bound game capture
+	const std::deque<SceneMoment> &scene_changes() const { return scene_log; } // the last hour, oldest first
+	QImage scene_picture(int slot, const std::string &scene); // the last picture; asks for the next (call ~1/s)
+	std::vector<OpenWindow> open_windows() const;
+	std::string app_name(const std::string &exe_path) const { return rules.app_clip_name(exe_path); } // as clips name it
 	std::vector<std::string> recent_apps() const; // exe paths seen in front, newest first
 	std::vector<std::string> scene_names() const;
 	std::vector<std::string> game_capture_names() const;
-	std::string obs_key_text(std::initializer_list<const char *> names) const; // OBS's own hotkeys, read only
+	std::string obs_key_text(std::initializer_list<const char *> names) const; // OBS's own hotkeys
+	// Sets OBS's own hotkeys (Save Replay, Start/Stop Recording) live and in OBS's profile, where OBS keeps them.
+	void set_obs_hotkey(std::initializer_list<const char *> names, const json &bindings);
+	// Who else has this key combination: the hotkey's description, or "". Hotkeys named in `except` don't count.
+	std::string hotkey_holder(const json &binding, std::initializer_list<const char *> except) const;
+	void take_hotkey(const json &binding, std::initializer_list<const char *> except); // removes it from whoever has it
+	void set_replay_buffer_seconds(int seconds); // OBS's RecRBTime; a running buffer restarts 1 s after the last change
+	void set_obs_recording_path(const std::string &path); // OBS's recording folder = the clips folder
 
 	json hotkey_bindings(const std::string &name) const;
 	void set_hotkey_bindings(const std::string &name, const json &bindings);
@@ -147,6 +185,18 @@ private:
 	static void capture_unhooked(void *data, calldata_t *cd);
 	void request_other_obs_scan(double now);
 
+	// history
+	fs::path history_path() const;
+	void load_history();
+	void save_history();
+	void remember_clip(const LastClip &clip);
+	void update_remembered(const LastClip &clip);
+	void grab_preview(const std::string &clip_path);
+	void note_scene(const std::string &scene);
+	bool scene_is_game_scene(const std::string &scene) const;
+	std::string game_scene_for(const std::string &exe, const std::string &fallback) const;
+	void release_grabs();
+
 	// keys
 	void sync_keys();
 	void push_key_config();
@@ -163,7 +213,12 @@ private:
 	std::vector<std::pair<std::string, obs_hotkey_id>> hotkey_ids;
 	bool hotkeys_loading = false;
 
-	QTimer ticker, open_wait, forced_watchdog, alt_watchdog, mark_stop, device_watch, update_timer;
+	QTimer ticker, open_wait, forced_watchdog, alt_watchdog, mark_stop, device_watch, update_timer, buffer_restart;
+	bool restart_buffer_pending = false;
+	std::optional<bool> users_confirm; // OBS's ConfirmOnExit as the user had it, while the plugin holds it off
+	bool leaving = false;
+	void apply_confirm_on_exit();
+	void save_profile_config();
 	QPointer<SettingsWindow> window;
 	bool closing = false, paused = false, has_ffmpeg = false, obs_started = false;
 	std::atomic<bool> unloading{false};
@@ -184,6 +239,11 @@ private:
 	std::atomic<int> pending_info{0};
 	int open_wait_ticks = 0;
 	LastClip last;
+	std::deque<LastClip> history; // newest first
+	std::vector<SeenGame> seen_games;
+	std::deque<SceneMoment> scene_log;
+	FrameGrab *scene_grabs[2] = {}, *program_grab = nullptr;
+	std::string switched_for; // the game auto scene last switched to a game scene for
 
 	// recordings
 	bool recording_active = false, alt_pending = false;

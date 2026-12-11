@@ -35,6 +35,7 @@ struct UpdateResult {
 	std::string release_url; // its page
 	std::string reason;      // Available: a UI text key (update_reason_*); Failed: the error text
 	std::string detail;      // the file name for update_reason_damaged
+	double checked_at = 0;   // wall time the answer came
 };
 // One check, and the install when the release is newer. `bin_dir` holds the DLL, `data_dir` everything else.
 // Blocking: call it on a worker thread.

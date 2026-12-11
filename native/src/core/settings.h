@@ -50,12 +50,16 @@ inline constexpr const char *HOTKEY_NAMES[] = {"save_buffer_half", "save_buffer_
 	X(write_moment_metadata, true) \
 	X(record_inputs, false) \
 	X(skip_crash_prompt, true) /* plugin only: OBS's "Crash Detected, run in Safe Mode?" question is not asked */ \
-	X(replay_buffer_autostart, true) /* plugin only: the replay buffer starts with OBS, however OBS was opened */
+	X(replay_buffer_autostart, true) /* plugin only: the replay buffer starts with OBS, however OBS was opened */ \
+	X(hide_player_hint, false) /* plugin only: the "Moment Player is recommended" strip was closed */ \
+	X(auto_scene_black_fix, true) /* plugin only: a game capture black for 2 s shows Desktop and re-hooks once */ \
+	X(close_without_asking, true) /* plugin only: OBS's exit question is off while only the replay buffer runs */
 
 #define MR_INT_SETTINGS(X) \
 	X(clips_naming_mode, 1) \
 	X(short_buffer_percent, 40) \
-	X(sound_volume, 40)
+	X(sound_volume, 40) \
+	X(auto_scene_back_ms, 1500) /* plugin only: how long the game may be away before Desktop shows */
 
 // What the defaults depend on outside the settings file.
 struct SettingsEnv {
@@ -77,6 +81,8 @@ struct Settings {
 	std::vector<std::string> aliases_list;
 	std::vector<std::string> app_other_names;
 	std::vector<std::string> app_name_replacements;
+	// plugin only: app names auto scene treats as games; "app name > scene" per game (the Desktop scene: never switch)
+	std::vector<std::string> auto_scene_games, auto_scene_game_scenes;
 	json hotkeys = json::object(); // {hotkey name: [OBS binding objects]}
 
 	static Settings defaults(const SettingsEnv &env);
@@ -85,6 +91,11 @@ struct Settings {
 	json to_json() const; // in the order the script writes the file
 	bool operator==(const Settings &other) const { return to_json() == other.to_json(); }
 };
+
+// The window has no Extra hotkeys switch (show_override_folder_settings) any more. Where it was off, its three keys
+// (short clip, alternative folder, separate recording) are cleared once, so nothing starts working by surprise.
+// True when the settings changed.
+bool migrate_extra_hotkeys(Settings &settings);
 
 // Bundled sound names, by settings key: {notify_clips_on_success_path: Replay_Saved.wav, ...}
 const std::vector<std::pair<std::string, std::string>> &bundled_sounds();

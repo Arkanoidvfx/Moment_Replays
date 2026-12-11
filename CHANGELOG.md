@@ -2,6 +2,15 @@
 
 All notable changes to Moment Replays are documented here.
 
+## v2.1.0 — Windows native plugin
+
+- New settings window with six pages: Overview, Saving, Naming, Auto scene, Sounds and General. Every change applies at once.
+- Overview shows whether clips can be saved right now, and the fix when they can't; the latest clip with its marks, and the clips before it.
+- Saving has every key in one place, OBS's own Save replay and recording keys included, with the replay length, the short clip and the folders.
+- Auto scene: live previews of both scenes, a scene per game, games added by hand, and the wait before going back to Desktop.
+- Features that only Moment Player shows carry its logo.
+- The Extra hotkeys switch is gone: its keys always work. Where it was off, its three keys are cleared once, so nothing starts working by surprise.
+
 ## v2.0.10 — Windows native plugin
 
 - "Second folder" is now called "alternative folder" in every language. Your keys and folders stay as they are.
